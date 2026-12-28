@@ -1,7 +1,3 @@
-if mods["combat-mechanics-overhaul"] then
-  return
-end
-
 local function register(kind, names)
   local missing = {}
   for _, name in ipairs(names) do

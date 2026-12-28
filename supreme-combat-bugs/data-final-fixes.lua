@@ -1,14 +1,5 @@
-local function enabled(family)
-  if not settings.startup["scb-" .. family .. "-cover"].value then
-    return false
-  end
-  local overhaul = settings.startup[family .. "-spit-blockable"]
-  if mods["combat-mechanics-overhaul"] and (not overhaul or overhaul.value) then
-    log("Bug Advanced: leaving " .. family .. " attacks to Combat Mechanics Overhaul")
-    return false
-  end
-  return true
-end
+local priority = require("scripts.priority")
+priority.release()
 
 local cover = require("scripts.cover")
 local arsenal = require("scripts.arsenal")
@@ -16,15 +7,14 @@ local ammunition = require("scripts.ammunition")
 local battlefield = require("scripts.battlefield")
 local roster = arsenal.roster()
 local include_mods = settings.startup["scb-modded-combat"].value
-if not mods["combat-mechanics-overhaul"] then
-  local balance = require("scripts.balance")
-  local pools = require("scripts.pools")
-  battlefield.apply()
-  balance(roster)
-  pools(include_mods)
-end
+local balance = require("scripts.balance")
+local pools = require("scripts.pools")
+battlefield.apply()
+balance(roster, priority.stats)
+pools(include_mods)
 
-local spitters, worms = enabled("spitter"), enabled("worm")
+local spitters = settings.startup["scb-spitter-cover"].value
+local worms = settings.startup["scb-worm-cover"].value
 
 local function matches(name, size, family, variant)
   if not size then
@@ -133,11 +123,12 @@ local function from_projectile(original, name)
   if not delivery or action.type ~= "direct" or delivery.type ~= "projectile" then
     return
   end
-  local shot = data.raw.projectile[delivery.projectile]
-  if not shot or ammunition.protected(shot) or not shot.action then
+  local shared = data.raw.projectile[delivery.projectile]
+  local copy = shared and priority.projectile(shared)
+  if not copy or ammunition.protected(copy) or not copy.action then
     return
   end
-  local attack, copy = table.deepcopy(original), table.deepcopy(shot)
+  local attack = table.deepcopy(original)
   copy.name, copy.hidden = name, true
   attack.ammo_type.target_type = "position"
   attack.ammo_type.action.action_delivery.projectile = name
@@ -159,7 +150,7 @@ local function prepare(entry)
   if data.raw.projectile[name] then
     return
   end
-  local original = unit.attack_parameters
+  local original = priority.attack(unit)
   local stream = get_stream(original, entry.size, family, entry.variant)
   local projectile, attack
   if stream then

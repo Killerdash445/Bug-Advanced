@@ -47,8 +47,7 @@ local function block(shot)
 end
 
 function cover.apply(changes)
-  local rocket = not mods["combat-mechanics-overhaul"]
-    and settings.startup["scb-rocket-cover"].value
+  local rocket = settings.startup["scb-rocket-cover"].value
   if #changes == 0 and not rocket and not ammo.extended then
     ammo.apply()
     return

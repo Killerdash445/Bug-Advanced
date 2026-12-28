@@ -231,7 +231,7 @@ local function review_jobs(tick, budget)
   return budget
 end
 
-local function capacity(source)
+function worlds.capacity(source)
   local jobs, active, fronts = 0, 0, 0
   for _, state in ipairs(storage.worlds) do
     jobs, active = jobs + #state.jobs, active + #state.raids
@@ -240,7 +240,7 @@ local function capacity(source)
     fronts = fronts + #history.fronts
   end
   local launch = active < source.options.limits.fronts and fronts < S.history_limit
-  return jobs - #source.jobs, launch
+  return jobs - #source.jobs, launch, active
 end
 
 function worlds.update(tick, budget, discover, inspect)
@@ -261,7 +261,7 @@ function worlds.update(tick, budget, discover, inspect)
   local source = choose("home_world", "order")
   if source then
     source.probes = budget
-    inspect(source, source.surface, tick, capacity(source))
+    inspect(source, source.surface, tick, worlds.capacity(source))
   end
 end
 

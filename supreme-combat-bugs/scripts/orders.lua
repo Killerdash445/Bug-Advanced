@@ -70,7 +70,8 @@ function orders.gather(home, state, reserve, raid)
       local group = unit.commandable.parent_group
       local command = group.command
       if
-        command
+        group.is_script_driven ~= false
+        and command
         and (command.type == defines.command.attack or command.type == defines.command.attack_area)
       then
         return {}

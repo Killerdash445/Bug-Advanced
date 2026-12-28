@@ -2,9 +2,8 @@ local masks = require("collision-mask-util")
 local arsenal = require("scripts.arsenal")
 local ammo = {}
 
-local standalone = not mods["combat-mechanics-overhaul"]
 local function option(id)
-  return standalone and settings.startup["scb-" .. id].value
+  return settings.startup["scb-" .. id].value
 end
 
 ammo.extended = option("extended-weapons")
@@ -58,7 +57,7 @@ function ammo.protected(shot)
     or shot.direction_only and not shot.collision_box
 end
 
-local function family(shot)
+function ammo.family(shot)
   if ammo.protected(shot) then
     return
   end
@@ -74,7 +73,9 @@ local function family(shot)
     or id == "piercing-shotgun-pellet"
     or extra and name:find("-pellet-", 1, true)
   then
-    return "pellet"
+    if safe or extra or aircraft or scenery then
+      return "pellet"
+    end
   elseif extra and matches(name, weapons) then
     return "weapon"
   end
@@ -98,11 +99,11 @@ function ammo.hostile()
 end
 
 function ammo.apply(cover_layer)
-  if not standalone or not (ammo.extended or safe or rockets or aircraft or scenery) then
+  if not (ammo.extended or safe or rockets or aircraft or scenery) then
     return
   end
   for _, shot in pairs(data.raw.projectile) do
-    local kind = family(shot)
+    local kind = ammo.family(shot)
     if kind then
       if kind == "rocket" or ammo.extended or aircraft or scenery then
         local mask = shot.collision_box and masks.get_default_mask("projectile/hit")

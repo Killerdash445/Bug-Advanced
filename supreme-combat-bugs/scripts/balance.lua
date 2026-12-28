@@ -46,13 +46,15 @@ local function ranged(entity, reach, rate)
   entity.attack_parameters = attack
 end
 
-return function(roster)
+return function(roster, prepare)
   if settings.startup["scb-combat-profile"].value == "unchanged" then
     return
   end
   for _, entry in ipairs(roster) do
     local unit, role = entry.unit, entry.role
-    if role == "nest" then
+    if prepare and not prepare(entry) then
+      log("Bug Advanced: skipping unverified combat scaling for " .. unit.name)
+    elseif role == "nest" then
       health(unit, factor("nest-health"))
     elseif role == "worm" then
       health(unit, factor("worm-health"))

@@ -1,4 +1,26 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.1
+Date: 2026-12-28
+  Compatibility:
+    - Bug Advanced now loads after Bug Manager when installed, giving its colony defence handler the first chance to assign guards on nest damage.
+    - Bug Manager and Bug API remain optional. Scouts and raids leave Bug API reservations and existing orders alone.
+---------------------------------------------------------------------------------------------------
+Version: 1.3.0
+Date: 2026-12-28
+  Features:
+    - Admins can use /bug-advanced raid to act on a recent report, or raid here and raid X Y to mark an area without a prior report.
+    - Added /bug-advanced status, recall and help. Recall only affects the manual raid on the chosen surface.
+    - Manual parties use existing defenders and respect garrisons, shared raid limits, recovery, peaceful mode, diplomacy and reservations.
+---------------------------------------------------------------------------------------------------
+Version: 1.2.1
+Date: 2026-12-28
+  Changes:
+    - Passing vanilla attack groups no longer prevent nests from recruiting spare idle defenders. Existing groups and reserved bugs keep their orders.
+    - Enabled Bug Advanced combat rules take priority over supported Combat Mechanics Overhaul settings. Hardened and Custom avoid stacking known stat multipliers.
+  Compatibility:
+    - Review Startup settings when upgrading with Combat Mechanics Overhaul installed. Selected cover, projectile, pool and movement options can now take effect.
+    - Preserve shared projectile rules when applying cover to compatible direct attacks.
+---------------------------------------------------------------------------------------------------
 Version: 1.2.0
 Date: 2026-12-28
   Features:

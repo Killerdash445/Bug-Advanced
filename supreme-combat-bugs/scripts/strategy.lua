@@ -61,6 +61,10 @@ local function history(fronts, site, seen, tick, level, current)
   return risk
 end
 
+function S.area_open(fronts, point, tick)
+  return history(fronts, { point = point }, tick, tick, 1) ~= nil
+end
+
 local function protection(site, sites, origin)
   local x, y = site.point.x - origin.x, site.point.y - origin.y
   local length = math.max(1, x * x + y * y)
@@ -299,16 +303,26 @@ function S.contact(
   plan
 )
   local planned, alternative
+  local area = objective.kind == "area"
+  local radius = area and D.sight or 6
   for i, site in ipairs(report.sites) do
     local score = rating(site, report, point, level, strength, tick, targeting, plan)
     local distance = D.distance(site.point, objective.point)
     if distance < 0.01 and site.kind == objective.kind then
       planned = { index = i, score = score or 0 }
-    elseif level >= 3 and distance <= 6 ^ 2 and score and stronger(alternative, site, score) then
+    elseif
+      (area or level >= 3)
+      and distance <= radius ^ 2
+      and score
+      and stronger(alternative, site, score)
+    then
       if history(fronts, site, report.seen, tick, level, current) then
         alternative = { index = i, point = site.point, score = score }
       end
     end
+  end
+  if area then
+    return alternative and alternative.score >= 20 and alternative.index or nil
   end
   if not planned then
     return

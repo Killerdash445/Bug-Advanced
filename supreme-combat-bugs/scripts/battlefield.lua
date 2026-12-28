@@ -93,9 +93,13 @@ local function environment(entity, kind)
       collision(entity).layers.scb_natural_cover = true
     end
   end
-  if (tree and trees or pipe and pipes) and masks.get_mask(entity).layers.player then
-    local layers = collision(entity).layers
-    layers.player, layers.is_object, layers.vehicle = nil, nil, true
+  if tree and trees or pipe and pipes then
+    local current = masks.get_mask(entity).layers
+    local converted = mods["combat-mechanics-overhaul"] and current.vehicle and current.is_object
+    if current.player or converted then
+      local layers = collision(entity).layers
+      layers.player, layers.is_object, layers.vehicle = nil, nil, true
+    end
   end
   if terrain and tree then
     collision(entity).layers.resource = true

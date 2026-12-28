@@ -6,9 +6,7 @@ function arsenal.ignored(item)
 end
 
 function arsenal.extra()
-  return settings.startup["scb-modded-combat"].value
-    and settings.startup["scb-extra-species"].value
-    and not mods["combat-mechanics-overhaul"]
+  return settings.startup["scb-modded-combat"].value and settings.startup["scb-extra-species"].value
 end
 
 local function group(kind, name)

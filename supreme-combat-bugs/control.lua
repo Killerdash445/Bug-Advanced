@@ -296,6 +296,8 @@ local function update(event)
   end
 end
 
+require("scripts.admin").register(hostile)
+
 script.on_init(initialise)
 script.on_configuration_changed(initialise)
 script.on_nth_tick(D.interval, update)

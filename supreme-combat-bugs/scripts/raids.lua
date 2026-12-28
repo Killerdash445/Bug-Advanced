@@ -124,42 +124,44 @@ local function combine(state, home, objective, members, tick, options)
   return peer.id
 end
 
-function raids.dispatch(state, home, tick, options)
+function raids.ready(home, tick, options, point)
+  if home.active or home.raid or tick < home.alarm or tick < (home.recovery or 0) then
+    return false
+  end
+  if point then
+    return true
+  end
+  for _, report in ipairs(home.reports) do
+    if report.sites and S.current(report, home, options, tick) then
+      return true
+    end
+  end
+  return false
+end
+
+function raids.dispatch(state, home, tick, options, request)
+  local point = request and request.point
   if
     options.level == 0
     or not options.raids
-    or home.active
-    or home.raid
-    or #home.reports == 0
-    or tick < home.alarm
-    or tick < (home.recovery or 0)
     or #state.raids >= options.limits.fronts
     or #state.fronts >= S.history_limit
+    or not raids.ready(home, tick, options, point)
+    or recovering(state, home.id, tick)
+    or point and not S.area_open(state.fronts, point, tick)
   then
-    return false
-  end
-  local known = false
-  for _, report in ipairs(home.reports) do
-    if report.sites and S.current(report, home, options, tick) then
-      known = true
-      break
-    end
-  end
-  if not known then
-    return false
-  end
-  if recovering(state, home.id, tick) then
     return false
   end
   local members, strength = recruit(home, state, options.reserve, options.limits.size, S.min_party)
   if not members then
     return false
   end
-  local objective = S.plan(home, state.fronts, options, tick, strength)
+  local objective = point and { kind = "area", point = point }
+    or S.plan(home, state.fronts, options, tick, strength)
   if not objective then
     return false
   end
-  if options.reinforcements and #members >= 4 and objective.health >= 140 then
+  if not point and options.reinforcements and #members >= 4 and objective.health >= 140 then
     local reserve = members[#members]
     local reduced = strength - power(reserve.unit, reserve.fitness)
     local plan = S.plan(home, state.fronts, options, tick, reduced)
@@ -180,6 +182,7 @@ function raids.dispatch(state, home, tick, options)
     capacity = options.limits.size,
     reserve = options.reserve,
     departed = tick,
+    manual = request and true,
     front = front,
     objective = objective,
     phase = "advance",
@@ -192,7 +195,7 @@ function raids.dispatch(state, home, tick, options)
   state.raids[#state.raids + 1] = raid
   home.raid = true
   tactics.launch(state, home, raid, tick)
-  return true
+  return true, raid.started
 end
 
 local function release(state, raid, index)
@@ -394,7 +397,8 @@ local function engage(state, raid, lead, power_sum, tick, count, strength)
     state.options.planning
   )
   if not index then
-    return planning.redirect(raid, state.options, tick, count, strength)
+    return raid.objective.kind ~= "area"
+      and planning.redirect(raid, state.options, tick, count, strength)
       and redirect(state, raid, lead, report, entities, power_sum, tick)
   end
   raid.contact = tick
@@ -525,7 +529,8 @@ local function advance(state, raid, surface, tick)
   local options = state.options
   local objective = raid.objective
   raid.coordinated = raid.coordinated and options.coordination
-  raid.recalled = not options.raids
+  raid.recalled = raid.recalled
+    or not options.raids
     or not home
     or not nest.valid
     or nest.force.name ~= "enemy"

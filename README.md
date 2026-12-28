@@ -4,14 +4,14 @@
 
 <p align="center">
   <strong>Enemy nests scout your perimeter, choose a weak point and decide when to retreat.</strong><br>
-  <strong>1.2.0 preview</strong> · Factorio 2.1.25+ in the 2.1 series · Requires only base Factorio · <a href="LICENSE">MIT</a>
+  <strong>1.3.1</strong> · Factorio 2.1.25+ in the 2.1 series · Requires only base Factorio · <a href="LICENSE">MIT</a>
 </p>
 
-[Quick start](#quick-start) · [Intelligence](#intelligence-and-settings) · [Raids](#how-raids-work) · [Wall cover](#how-cover-works) · [Combat settings](#combat-settings) · [Compatibility](#compatibility) · [Upgrades and removal](#upgrades-and-removal)
+[Quick start](#quick-start) · [Intelligence](#intelligence-and-settings) · [Raids](#how-raids-work) · [Admin commands](#admin-commands) · [Wall cover](#how-cover-works) · [Combat settings](#combat-settings) · [Compatibility](#compatibility) · [Upgrades and removal](#upgrades-and-removal)
 
 ## Quick start
 
-1. Back up your save. For this preview, place `supreme-combat-bugs_1.2.0.zip` in your
+1. Back up your save. Place `supreme-combat-bugs_1.3.1.zip` in your
    mods folder. Leave the ZIP intact.
 2. Start with **Intelligence 3** and **Standard** raid pressure. Open
    **Settings → Mod settings → Map → Bug Advanced** to adjust them during play.
@@ -68,7 +68,7 @@ bugs releases affected missions. A renamed surface must match the list to stay a
 
 ## How raids work
 
-1. **Pick a target.** A scout or patrol must bring a report home. The nest weighs the
+1. **Pick a target.** For automatic raids, a scout or patrol must bring a report home. The nest weighs the
    value of exposed buildings, weak walls and gates against distance, wall layers and
    nearby turrets. It needs at least two healthy idle fighters beyond its garrison.
    A fresh, complete sighting replaces older targets within the scout’s view. A scout
@@ -101,6 +101,36 @@ Late reinforcements head home while the rest of the party can keep fighting.
 **How to counter a raid** — Intercept scouts, repair weak sections and cover likely openings.
 Bugs can see turrets close to them. They cannot inspect ammunition or electricity, so an
 empty turret can still discourage a raid.
+
+## Admin commands
+
+**To test your defences**, stand near a wall or an exposed machine and enter
+`/bug-advanced raid here`. A party walks towards that spot and looks for a safe
+structure to attack. The mark stays where you placed it, even if you move.
+
+| Command | Result |
+| --- | --- |
+| `/bug-advanced raid` | Try a raid immediately using a recent scout or patrol report. |
+| `/bug-advanced raid here` | Send a party to your physical location without waiting for a report. |
+| `/bug-advanced raid 52 96 nauvis` | Mark an area using whole-tile X and Y coordinates. The surface name is optional. |
+| `/bug-advanced status` | Show the manual raid’s phase and how many shared raid slots are in use. |
+| `/bug-advanced recall` | Send the manual party home. Other raids keep their orders. |
+| `/bug-advanced help` | Show the command list. |
+
+The in-game console uses your physical surface, even in remote view. The server console
+and RCON default to Nauvis and need coordinates for an area raid. You can append a
+configured surface name to coordinates, `status` or `recall`. Players can mark only
+generated areas charted by their team.
+
+**If nobody leaves**, check **Map → Bug Advanced**. Intelligence must be at least 1,
+with raids and either scouts or patrols enabled. A marked raid tries up to four ready
+nests within 256 tiles, nearest first. It needs at least two healthy free fighters
+beyond the garrison. No extra bugs spawn.
+
+Only one manual raid can run per surface. Attempts share a one-second interval across
+the save. Normal raid limits, recovery, reservations, peaceful mode and diplomacy still
+apply. Fighters can turn back if they see no suitable structure within 12 tiles of
+the mark or the attack becomes too dangerous.
 
 ## How nests cooperate
 
@@ -318,8 +348,9 @@ mod. Check allied walls, movement and important weapons before switching your se
 Upgrade in place. Removing the old version and saving without it first discards the mod’s
 saved state. Extra surfaces, modded species and evolution scaling are opt-in.
 
-**Upgrading from 1.0.0 or 1.1.0** — Your existing cover choices and AI settings carry over.
-The new combat settings are optional. Keep **Unchanged** to leave existing stats alone.
+**Upgrading from 1.0.0–1.2.1** — Your cover and AI settings carry over. If Combat Mechanics
+Overhaul is installed, review **Startup** before restarting. Since 1.2.1, selected
+combat rules that previously stayed inactive can take effect. Keep **Unchanged** to retain existing stats.
 
 **Coming from a 0.x preview** — Bug Advanced reads the earlier save formats directly.
 The five named intelligence choices from 0.3.0 convert to levels 1 through 5 in order.
@@ -333,23 +364,36 @@ losses that already happened remain.
 
 ## Compatibility
 
-Bug Advanced works independently of Bug API, Bug Manager and Space Age.
+**Base Factorio is the only requirement.** Space Age, Bug API and Bug Manager are optional.
 
-- When Combat Mechanics Overhaul is installed, it controls combat stats, pools, rockets
-  and shotguns. The new terrain and collision options stay inactive. Bug Advanced defers separately to each enabled spitter or worm cover rule.
-  Extra cover only applies to projectiles handled by Bug Advanced.
+| Installed alongside Bug Advanced | How they work together |
+| --- | --- |
+| Bug API | Scouts and raids skip reserved bugs. Bug Advanced rechecks reservations during missions and pauses recruitment if the API is incompatible. |
+| Bug Manager and Bug API | Bug Manager gets the first chance to assign guards when a nest is damaged. Bug Advanced can recruit spare defenders. Bug Manager 4.0.1 requires Bug API 3.0.0 or later. |
+
+Bug Advanced directs the **enemy** force against **player** while they are hostile.
+Sharing map information in Bug Manager does not change diplomacy. A ceasefire stops
+Bug Advanced missions. Combat settings such as wall cover still apply to supported
+attacks regardless of team.
+
+- **Combat Mechanics Overhaul is optional.** Bug Advanced applies its enabled rules after
+  the overhaul on supported attacks. Turning off a Bug Advanced rule leaves the overhaul
+  free to apply its own rule. For example, disable worm cover in both mods if you want
+  unblocked worm shots.
+- **Unchanged** keeps other mods’ stats. **Hardened** and **Custom** replace recognised
+  Combat Mechanics Overhaul multipliers on supported bugs. They apply once.
 - Other mods can change attacks and collision rules. Bug Advanced checks each supported
   attack separately and skips incompatible replacements. Jetpack, Shield Projector and all
   supported creature mods are optional.
 - Factorio handles movement and projectile collisions. Scouting uses a bounded schedule,
   tracks up to 192 nests across all selected surfaces and runs one mission per nest. The mod checks one party every
   ten ticks. It leaves native raids outside its deployment limits.
-- With Bug API installed, Bug Advanced checks for reserved units before recruitment and
-  during missions. If the reservation interface is incompatible, management pauses.
-  Bug Advanced never reserves units through Bug API or changes its policies.
-- Existing groups and unrelated orders are left alone. A mod issuing the same short wander
-  command as Factorio to a nest defender can be indistinguishable from native behaviour.
-  Disable scouting and patrols if another AI mod needs exclusive control of these units.
+- Bug Advanced can interrupt normal nest wandering for its own missions. A passing
+  Factorio attack group no longer prevents a nest from recruiting spare defenders.
+  Existing groups keep their orders. Nearby scripted attacks still block recruitment
+  for a new raid.
+- Other mods can issue wander orders identical to Factorio’s. Set intelligence to **0**
+  if another AI mod needs exclusive control of nest defenders.
 
 Do not assume two enemy AI mods can direct the same defenders safely. Rampant and Rampant
 Fixed have not been validated with this release.

@@ -132,11 +132,19 @@ return function(include_mods)
       return
     end
     local mask = effect.trigger_target_mask
-    if not mask or #mask ~= 1 or mask[1] ~= "ground-unit" then
+    if not mask or mask[1] ~= "ground-unit" then
+      return
+    end
+    local flying = settings.startup["pools-affect-flying"]
+    local broad = mods["combat-mechanics-overhaul"] and flying and flying.value
+    if #mask ~= 1 and not (broad and #mask == 2 and mask[2] == "flying") then
       return
     end
     effect = table.deepcopy(effect)
     mask = effect.trigger_target_mask
+    if broad and (robots or aircraft) then
+      mask[2] = nil
+    end
     if buildings then
       mask[#mask + 1] = structure_layer
     end
