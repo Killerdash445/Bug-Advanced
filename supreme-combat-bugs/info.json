@@ -1,0 +1,12 @@
+{
+  "name": "supreme-combat-bugs",
+  "title": "Bug Advanced",
+  "version": "0.6.0",
+  "author": "Killerdash117",
+  "homepage": "https://github.com/Killerdash445/Supreme-Combat-Bugs",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.25"
+  ],
+  "description": "Enemy nests on Nauvis scout weak points, coordinate raids and defend their neighbours. At level 5 they learn from raids and scouting losses. Configure intelligence, evolution scaling, raid pressure and spitter cover separately."
+}

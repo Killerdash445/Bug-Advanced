@@ -1,0 +1,58 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-28
+  Features:
+    - At intelligence 3, raiders can split around uneven defences and time their attack together.
+    - Use scout reports to weigh exposed power, production, radar, roboports and isolated turrets.
+    - After a breach, a healthy party can attack one exposed building behind the opening.
+    - At level 4, a nest can send one wave of up to two spare defenders during a long fight.
+    - Control targeting, coordination, flanking, sieges and reinforcements separately in Map settings.
+  Changes:
+    - Count all departures, including casualties and reinforcements, towards the same raid limit.
+    - Check that scouts could see the opening before committing to a flank.
+    - Give crowded fighters a short pause and up to two retries per target before disengaging.
+    - Preserve existing raids and recovery timers on upgrade. New siege and reserve rules apply to new raids.
+---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-28
+  Features:
+    - Choose intelligence from 0 to 5 in Map settings. Level 0 releases managed bugs.
+    - Compare nearby routes, wait for slower raiders and reuse turns on the way home.
+    - Detect stalled trips and try up to four corrections per leg before withdrawal or release.
+    - Set a shared route check budget and switch navigation and recovery on or off separately.
+  Changes:
+    - New saves start at 3. Existing named intelligence choices carry over as levels 1 to 5.
+    - Shorten level 1 trips and reserve inter-nest report sharing for levels 4 and 5.
+    - Keep spitter cover independent of intelligence, including at level 0.
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-28
+  Features:
+    - Returning scouts and patrols report weak walls, gates, exposed industry and nearby defences.
+    - Small parties can attack one reported objective, reassess it up close and regroup at home.
+    - Raiders weigh losses, incoming fire, progress and threats to their nest before pressing on.
+    - Choose intelligence and raid pressure separately in Map settings, or disable managed raids.
+  Changes:
+    - Rename Supreme Combat Bugs to Bug Advanced and add the new thumbnail. Keep the existing mod ID.
+    - Neighbouring nests share a recovery period around each raid. Failed attacks count too.
+    - Keep current reconnaissance missions and settings on upgrade. New raids need fresh observations.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-28
+  Features:
+    - Enemy nests on Nauvis now send scouts and rotate short patrols near signs of activity.
+    - Returning bugs deliver local reports. Nearby nests can share intelligence after a delay.
+    - Patrols can hand off sightings and break pursuit to return home.
+    - Add personal alerts for visible scouts and patrols, off by default.
+  Changes:
+    - Add map settings for scouting, patrols, travel distances, defender reserves and active limits.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-28
+  Features:
+    - Stone walls and closed gates intercept hostile shots from all four vanilla spitter sizes.
+    - Open gates and friendly walls let shots through. Acid lands at the original aim point unless intercepted.
+    - Splash and lingering acid can still affect targets close to a wall.
+    - A startup setting lets admins disable this change.
+  Compatibility:
+    - Preserve other attack replacements and defer to Combat Mechanics Overhaul when its spitter blocking is enabled.

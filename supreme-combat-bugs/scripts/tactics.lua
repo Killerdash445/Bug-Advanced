@@ -1,0 +1,198 @@
+local D = require("scripts.decisions")
+local nav = require("scripts.navigation")
+local orders = require("scripts.orders")
+local S = require("scripts.strategy")
+local tactics = {}
+
+local assembly_time = 180
+local siege_time = 1200
+local wave_limit = 2
+local retry_delay = 90
+
+local function deploy(state, home, raid, tick, member, radius)
+  local point = member.wing and raid.flank or raid.objective.point
+  state.busy[member.id] = true
+  nav.start(state, member, home, point, "out", tick, radius, raid)
+end
+
+function tactics.launch(state, home, raid, tick)
+  local options = state.options
+  raid.coordinated = options.coordination
+  local goal = raid.objective
+  if options.flanking and not raid.partner then
+    local turn = S.flank(raid.nest.position, goal)
+    if
+      turn
+      and raid.nest.surface.is_chunk_generated({
+        math.floor(turn.x / 32),
+        math.floor(turn.y / 32),
+      })
+    then
+      raid.flank = turn
+    end
+  end
+  goal.sites, goal.observer = nil, nil
+  local wing = 0
+  if raid.flank then
+    wing = options.coordination and raid.started >= 3 and math.floor(raid.started / 2)
+      or raid.started
+  end
+  for i, member in ipairs(raid.members) do
+    member.wing = i <= wing
+    local radius = options.level >= 3 and 6 + i % 3 or 7
+    if options.coordination and member.ranged then
+      radius = 9
+    end
+    local base = member.support and state.homes[raid.partner] or home
+    deploy(state, base, raid, tick, member, member.wing and 2 or radius)
+  end
+end
+
+function tactics.assemble(state, home, raid, ready, tick)
+  local options = state.options
+  local wing, melee, partner = false, false, false
+  local observer, nearest = nil, math.huge
+  local needs_front, needs_melee = false, false
+  for _, member in ipairs(raid.members) do
+    if member.wing and not options.flanking then
+      member.wing = false
+      deploy(state, home, raid, tick, member, 7)
+    end
+    local base = member.support and state.homes[raid.partner] or home
+    if not nav.step(state, member, base, tick, raid) then
+      return "withdraw"
+    end
+    local p = member.unit.position
+    local distance = D.distance(p, raid.objective.point)
+    local close = distance <= D.sight ^ 2
+    if member.support then
+      partner = partner or close
+    elseif member.wing then
+      wing = wing or D.distance(p, raid.flank) <= 3 ^ 2
+    else
+      needs_front = true
+      if close and distance < nearest then
+        observer, nearest = member, distance
+      end
+    end
+    if not member.ranged then
+      needs_melee = true
+      melee = melee or close
+    end
+  end
+  if ready == 0 then
+    return "wait"
+  end
+  local split = raid.flank and options.flanking
+  local waiting = split and not wing or raid.partner and (not partner or not observer)
+  if raid.coordinated then
+    waiting = waiting or (needs_front and not observer) or (needs_melee and not melee)
+  end
+  if options.level >= 3 and (waiting or ready * 3 < #raid.members * 2) then
+    raid.wait_until = raid.wait_until or tick + assembly_time
+    return tick < raid.wait_until and "wait" or "withdraw"
+  end
+  return "engage", observer
+end
+
+function tactics.strike(raid, target, site, tick)
+  raid.target, raid.objective = target, site
+  raid.health, raid.progress, raid.strike = target.health, tick, nil
+  raid.phase = "attack"
+  raid.route = nil
+  for _, member in ipairs(raid.members) do
+    if not member.joining then
+      member.retries, member.retry_at = nil, nil
+      orders.attack(member, target, raid.coordinated)
+    end
+  end
+end
+
+function tactics.can_push(raid, options, tick, count, fitness)
+  return options.sieges
+    and not raid.legacy
+    and not raid.front.inside
+    and raid.objective.kind == "wall"
+    and raid.strike
+    and tick - raid.strike <= 120
+    and count >= S.min_party
+    and count * 3 >= raid.started * 2
+    and fitness >= count * 0.7
+    and tick >= (raid.hit_until or 0)
+    and tick < raid.contact + siege_time
+end
+
+function tactics.push(raid, target, site, tick)
+  raid.front.inside = site.point
+  raid.deadline = math.min(raid.deadline, raid.contact + siege_time)
+  tactics.strike(raid, target, site, tick)
+end
+
+function tactics.wave_size(raid, options, tick, count)
+  if
+    raid.legacy
+    or raid.called
+    or not options.reinforcements
+    or raid.guns > 0
+    or not raid.strike
+    or tick - raid.strike > 120
+    or count < S.min_party
+    or tick < (raid.hit_until or 0)
+    or raid.front.inside
+    or raid.objective.kind == "turret"
+  then
+    return 0
+  end
+  local slots = math.min(raid.capacity, options.limits.size) - raid.committed
+  if slots <= 0 then
+    return 0
+  end
+  local elapsed = tick - raid.contact
+  local dealt = raid.objective.health - raid.health
+  local trip = math.max(60, raid.contact - raid.departed)
+  if
+    elapsed < 60
+    or dealt <= 0
+    or tick + trip >= raid.deadline
+    or raid.health * elapsed <= dealt * trip
+  then
+    return 0
+  end
+  return math.min(slots, wave_limit)
+end
+
+function tactics.send(state, home, raid, wave, tick)
+  for _, member in ipairs(wave) do
+    raid.members[#raid.members + 1] = member
+    raid.committed = raid.committed + 1
+    member.joining = tick + math.max(360, 2 * (raid.contact - raid.departed) + 180)
+    deploy(state, home, raid, tick, member, 6)
+  end
+end
+
+function tactics.receive(state, home, raid, tick)
+  for _, member in ipairs(raid.members) do
+    if member.holding then
+      member.retry_at = member.retry_at or tick + retry_delay
+      if tick >= member.retry_at and (member.retries or 0) < 2 then
+        member.retry_at = nil
+        member.retries = (member.retries or 0) + 1
+        orders.attack(member, raid.target, raid.coordinated)
+      end
+    elseif member.joining then
+      if not state.options.reinforcements or tick >= member.joining then
+        return false
+      end
+      if D.distance(member.unit.position, raid.objective.point) <= D.sight ^ 2 then
+        member.joining = nil
+        raid.started = raid.started + 1
+        orders.attack(member, raid.target, raid.coordinated)
+      elseif not nav.step(state, member, home, tick, raid) then
+        return false
+      end
+    end
+  end
+  return true
+end
+
+return tactics

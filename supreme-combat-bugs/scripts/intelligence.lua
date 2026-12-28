@@ -1,0 +1,244 @@
+local D = require("scripts.decisions")
+local memory = require("scripts.memory")
+local intel = { site_limit = 20 }
+
+local kinds = {
+  ["ammo-turret"] = "turret",
+  ["electric-turret"] = "turret",
+  ["fluid-turret"] = "turret",
+  turret = "turret",
+  character = "intruder",
+  car = "intruder",
+  ["spider-vehicle"] = "intruder",
+  wall = "wall",
+  gate = "wall",
+  ["mining-drill"] = "industry",
+  ["assembling-machine"] = "industry",
+  furnace = "industry",
+  radar = "industry",
+}
+local types = {}
+for name in pairs(kinds) do
+  types[#types + 1] = name
+end
+table.sort(types)
+
+local strategic_types, extended = {}, {}
+for i, name in ipairs(types) do
+  strategic_types[i] = name
+end
+local infrastructure = {
+  "electric-pole",
+  "generator",
+  "solar-panel",
+  "boiler",
+  "accumulator",
+  "roboport",
+}
+for _, name in ipairs(infrastructure) do
+  kinds[name] = "industry"
+  extended[name] = true
+  strategic_types[#strategic_types + 1] = name
+end
+local priority = { turret = 4, intruder = 3, industry = 2, wall = 1, clear = 0 }
+
+local defenses = { "ammo-turret", "electric-turret", "fluid-turret", "turret" }
+
+function intel.guns(unit)
+  return #unit.surface.find_entities_filtered({
+    position = unit.position,
+    radius = D.sight,
+    force = "player",
+    type = defenses,
+    limit = 2,
+  })
+end
+
+function intel.observe(unit, tick, targeting)
+  local point = unit.position
+  local best, kind, distance = nil, "clear", math.huge
+  local entities = unit.surface.find_entities_filtered({
+    position = point,
+    radius = D.sight,
+    force = "player",
+    type = targeting and strategic_types or types,
+    limit = intel.site_limit,
+  })
+  if #entities == 0 then
+    return
+  end
+  local sites = {}
+  for i, entity in ipairs(entities) do
+    local candidate = kinds[entity.type]
+    local site = {
+      kind = candidate,
+      point = entity.position,
+      type = entity.type,
+      extended = extended[entity.type],
+    }
+    local armed = targeting and candidate == "turret"
+    if (candidate == "wall" or candidate == "industry" or armed) and entity.destructible then
+      local health, maximum = entity.health, entity.max_health
+      if health and maximum and maximum > 0 then
+        site.health, site.integrity = health, health / maximum
+      end
+    end
+    sites[i] = site
+    local range = D.distance(point, site.point)
+    if priority[candidate] > priority[kind] or (candidate == kind and range < distance) then
+      best, kind, distance = entity, candidate, range
+    end
+  end
+  if best then
+    local report = { kind = kind, seen = tick, point = best.position }
+    if #sites < intel.site_limit then
+      report.observer = point
+    end
+    if report.observer or intel.guns(unit) == 0 then
+      report.sites = sites
+    end
+    return report, best, entities
+  end
+end
+
+function intel.keep(job, observation)
+  if not job.report or priority[observation.kind] >= priority[job.report.kind] then
+    job.report = observation
+  end
+end
+
+function intel.deliver(home, job, tick)
+  if not job.report or not D.remember(home.reports, job.report, tick) then
+    return
+  end
+  home.pending = job.report
+  home.share_at = tick + D.relay_delay
+  if job.report.kind ~= "clear" then
+    home.contact_until = tick + D.cooldown * 2
+  end
+end
+
+function intel.expire(home, options, tick)
+  D.expire(home.reports, tick)
+  memory.trim(home, options, tick)
+  if not options.sharing then
+    home.pending, home.pending_lesson = nil, nil
+    for i = #home.reports, 1, -1 do
+      local report = home.reports[i]
+      if report.shared then
+        table.remove(home.reports, i)
+      else
+        report.partner = nil
+      end
+    end
+  end
+end
+
+function intel.neighbour(state, home, eligible, tick)
+  local nest = home.nest
+  local closest, best
+  for _, id in ipairs(state.order) do
+    local other = state.homes[id]
+    local peer = other.nest
+    if
+      peer ~= nest
+      and peer.valid
+      and peer.surface == nest.surface
+      and peer.force == nest.force
+      and (not eligible or eligible(other, tick))
+    then
+      local distance = D.distance(nest.position, peer.position)
+      if distance <= D.relay_radius ^ 2 and (not best or distance < best) then
+        closest, best = other, distance
+      end
+    end
+  end
+  return closest
+end
+
+function intel.share(state, home, tick)
+  local pending = home.pending and tick >= home.share_at and home.pending
+  local lesson = home.pending_lesson
+  local ready = lesson and tick >= lesson.tick + D.relay_delay
+  if not pending and not ready then
+    return
+  end
+  local closest = intel.neighbour(state, home)
+  if ready then
+    home.pending_lesson = nil
+    if closest then
+      memory.share(closest, lesson, state.options, tick)
+    end
+  end
+  if not pending then
+    return
+  end
+  home.pending = nil
+  if closest and not pending.shared then
+    local stored = D.remember(closest.reports, {
+      kind = pending.kind,
+      point = pending.point,
+      seen = pending.seen,
+      shared = true,
+      sites = pending.sites,
+      observer = pending.observer,
+      partner = home.id,
+    }, tick)
+    if stored and pending.kind ~= "clear" then
+      pending.partner = closest.id
+      closest.contact_until = tick + D.cooldown
+    end
+  end
+end
+
+local function generated(surface, point)
+  return surface.is_chunk_generated({ math.floor(point.x / 32), math.floor(point.y / 32) })
+end
+
+function intel.route(home, patrol, radius, tick, options)
+  local surface, origin = home.nest.surface, home.nest.position
+  local winner, high, heading
+  local pressure = surface.get_pollution(origin)
+  for i = 0, 7 do
+    local index = home.bearing + i
+    local point = D.point(origin, index, radius)
+    if generated(surface, point) then
+      local pollution = surface.get_pollution(point)
+      pressure = math.max(pressure, pollution)
+      local score = D.score(point, pollution, home.reports, tick, patrol)
+      if not patrol then
+        score = score + memory.bias(home, options, point, tick, index % 8)
+      end
+      if home.failed == index % 8 and tick < home.retry_at then
+        score = score - 12
+      end
+      if not high or score > high then
+        winner, high, heading = point, score, index
+      end
+    end
+  end
+  return winner, heading, pressure
+end
+
+function intel.alert(state, job, tick)
+  local point = job.unit.position
+  local chunk = { x = math.floor(point.x / 32), y = math.floor(point.y / 32) }
+  local force = game.forces.player
+  if not force.is_chunk_visible(job.unit.surface, chunk) then
+    return
+  end
+  for _, player in pairs(force.connected_players) do
+    local mode = settings.get_player_settings(player)["scb-contact-alerts"].value
+    if D.notify(mode, job.role, tick, state.alerts[player.index]) then
+      player.print({
+        "scb." .. job.role,
+        chunk.x * 32 + 16,
+        chunk.y * 32 + 16,
+        job.unit.surface.name,
+      })
+      state.alerts[player.index] = tick + 3600
+    end
+  end
+end
+
+return intel
