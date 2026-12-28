@@ -224,10 +224,11 @@ function intel.alert(state, job, tick)
   local point = job.unit.position
   local chunk = { x = math.floor(point.x / 32), y = math.floor(point.y / 32) }
   local force = game.forces.player
-  if not force.is_chunk_visible(job.unit.surface, chunk) then
+  local players = force.connected_players
+  if #players == 0 or not force.is_chunk_visible(job.unit.surface, chunk) then
     return
   end
-  for _, player in pairs(force.connected_players) do
+  for _, player in pairs(players) do
     local mode = settings.get_player_settings(player)["scb-contact-alerts"].value
     if D.notify(mode, job.role, tick, state.alerts[player.index]) then
       player.print({

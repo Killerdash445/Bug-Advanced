@@ -1,12 +1,19 @@
 {
   "name": "supreme-combat-bugs",
   "title": "Bug Advanced",
-  "version": "0.6.0",
+  "version": "1.1.0",
   "author": "Killerdash117",
-  "homepage": "https://github.com/Killerdash445/Supreme-Combat-Bugs",
+  "homepage": "https://github.com/Killerdash445/Bug-Advanced",
   "factorio_version": "2.1",
   "dependencies": [
-    "base >= 2.1.25"
+    "base >= 2.1.25",
+    "? bug-api",
+    "? Cold_biters",
+    "? Toxic_biters",
+    "? Explosive_biters",
+    "? ArmouredBiters-2_1-update",
+    "? shield-projector",
+    "? combat-mechanics-overhaul"
   ],
-  "description": "Enemy nests on Nauvis scout weak points, coordinate raids and defend their neighbours. At level 5 they learn from raids and scouting losses. Configure intelligence, evolution scaling, raid pressure and spitter cover separately."
+  "description": "Enemy nests scout weak points, coordinate raids and defend their neighbours. Choose the intelligence level, raid pressure and wall protection in Mod Settings. Optionally include supported modded bugs and up to three extra surfaces."
 }

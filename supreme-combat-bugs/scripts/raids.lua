@@ -5,6 +5,7 @@ local orders = require("scripts.orders")
 local nav = require("scripts.navigation")
 local tactics = require("scripts.tactics")
 local memory = require("scripts.memory")
+local combat = require("scripts.combat")
 local raids = {}
 
 local function power(unit, fitness)
@@ -135,7 +136,7 @@ function raids.dispatch(state, home, tick, options)
   end
   local known = false
   for _, report in ipairs(home.reports) do
-    if report.sites and report.seen > (home.last_raid or -1) then
+    if report.sites and S.current(report, home, options, tick) then
       known = true
       break
     end
@@ -222,20 +223,29 @@ local function finish(state, index, tick)
   end
 end
 
-function raids.cancel(state, tick)
+function raids.cancel(state, tick, excluded)
   for i = #state.raids, 1, -1 do
-    state.raids[i].recalled = true
-    finish(state, i, tick)
+    local raid = state.raids[i]
+    if not excluded or excluded(raid) then
+      raid.recalled = true
+      finish(state, i, tick)
+    end
   end
+end
+
+local function recall(state, raid, member, tick)
+  local home = state.homes[member.support and raid.partner or raid.home]
+  member.joining, member.shift, member.holding = nil, nil, nil
+  nav.start(state, member, home, member.nest.position, "home", tick, 5, raid)
 end
 
 local function withdraw(state, raid, tick)
   raid.phase, raid.route = "withdraw", nil
   raid.deadline = tick + D.return_time
   for _, member in ipairs(raid.members) do
-    member.joining = nil
-    local home = state.homes[member.support and raid.partner or raid.home]
-    nav.start(state, member, home, member.nest.position, "home", tick, 5, raid)
+    if not member.returning then
+      recall(state, raid, member, tick)
+    end
   end
 end
 
@@ -252,7 +262,7 @@ local function regroup(state, raid, tick)
         intel.deliver(base, member, tick)
       end
       release(state, raid, i)
-    elseif tick >= raid.deadline then
+    elseif tick >= raid.deadline or member.returning and tick >= member.returning then
       release(state, raid, i)
     elseif not nav.step(state, member, base, tick, raid) then
       if member.retry or state.options.recovery then
@@ -269,6 +279,25 @@ local function regroup(state, raid, tick)
     end
   end
   return #raid.members > 0
+end
+
+local function retreat(state, raid, member, base, tick)
+  if raid.phase ~= "attack" then
+    return
+  end
+  local exhausted = member.holding
+    and member.retry_at
+    and tick >= member.retry_at
+    and (member.retries or 0) >= 2
+  if not member.returning and (exhausted or state.options.wounded and member.fitness <= 0.3) then
+    member.returning = tick + D.return_time
+    recall(state, raid, member, tick)
+  end
+  if member.returning then
+    return D.distance(member.unit.position, base.nest.position) <= 7 ^ 2
+      or tick >= member.returning
+      or not nav.step(state, member, base, tick, raid)
+  end
 end
 
 local function headcount(state, raid, tick)
@@ -298,7 +327,9 @@ local function headcount(state, raid, tick)
         raid.hit_until = tick + 120
       end
       member.fitness = fitness
-      if not member.joining then
+      if retreat(state, raid, member, base, tick) then
+        release(state, raid, i)
+      elseif not member.joining and not member.returning then
         count = count + 1
         power_sum = power_sum + power(unit, fitness)
         strength = strength + fitness
@@ -337,11 +368,14 @@ local function engage(state, raid, lead, strength, tick)
   end
   raid.contact = tick
   raid.front.breach = report.sites[index].point
-  tactics.strike(raid, entities[index], report.sites[index], tick)
+  tactics.strike(state, raid, entities[index], report.sites[index], tick)
+  if state.options.openings then
+    combat.watch(raid, report, entities, tick)
+  end
   return true
 end
 
-local function review(raid, lead, strength, range, tick, count)
+local function review(raid, lead, strength, range, tick, count, options)
   local damage = 0
   if raid.target then
     local target = raid.target
@@ -359,6 +393,18 @@ local function review(raid, lead, strength, range, tick, count)
       raid.progress, raid.strike = tick, tick
       raid.health = health
     end
+    if
+      options.abandon
+      and options.level >= 3
+      and health - raid.health >= raid.objective.health * 0.15
+    then
+      raid.repaired_at = raid.repaired_at or tick
+      if tick - raid.repaired_at >= 90 then
+        return false
+      end
+    else
+      raid.repaired_at = nil
+    end
     damage = 1 - health / raid.objective.health
   end
   if tick >= raid.review then
@@ -368,6 +414,7 @@ local function review(raid, lead, strength, range, tick, count)
     end
     raid.review = tick + S.threat_interval
   end
+  local patience = options.abandon and 240 or D.stall_time
   return S.review_fight({
     started = raid.started,
     survivors = count,
@@ -376,24 +423,32 @@ local function review(raid, lead, strength, range, tick, count)
     recent = raid.strike and tick - raid.strike <= 120,
     hit = tick < (raid.hit_until or 0),
     guns = raid.guns,
-    stalled = raid.phase == "attack" and tick - raid.progress >= D.stall_time,
+    stalled = raid.phase == "attack" and tick - raid.progress >= patience,
   }) == "press"
 end
 
-local function exploit(state, raid, lead, strength, count, power_sum, tick)
+local function exploit(state, raid, lead, strength, count, power_sum, tick, gap)
   local options = state.options
-  if count ~= #raid.members or not tactics.can_push(raid, options, tick, count, strength) then
+  if count ~= #raid.members or not tactics.can_push(raid, options, tick, count, strength, gap) then
     return false
   end
   local report, _, entities = intel.observe(lead.unit, tick, options.targeting)
   if not report or #entities >= intel.site_limit or intel.guns(lead.unit) > 0 then
     return false
   end
-  local index = S.inside(raid, report, lead.unit.position, options, power_sum, tick, state.fronts)
+  if gap then
+    for _, site in ipairs(report.sites or {}) do
+      if site.kind == "wall" and D.distance(site.point, gap) < 0.5 then
+        return false
+      end
+    end
+  end
+  local index =
+    S.inside(raid, report, lead.unit.position, options, power_sum, tick, state.fronts, gap)
   if not index then
     return false
   end
-  tactics.push(raid, entities[index], report.sites[index], tick)
+  tactics.push(state, raid, entities[index], report.sites[index], tick, gap)
   return true
 end
 
@@ -446,19 +501,22 @@ local function advance(state, raid, surface, tick)
     or nest.surface ~= surface
     or tick < home.alarm
     or (raid.partner and not partner_ready(peer, options, surface, tick))
-    or (raid.front.inside and not options.sieges)
+    or (raid.front.gap and not options.openings)
+    or (raid.front.inside and not raid.front.gap and not options.sieges)
     or ((objective.extended or objective.kind == "turret") and not options.targeting)
   local keep = lead and not raid.recalled and tick < raid.deadline
   if keep and raid.target and not raid.target.valid then
     raid.complete = true
     keep = range <= D.sight ^ 2 and exploit(state, raid, lead, strength, count, power_sum, tick)
-  elseif keep and review(raid, lead, strength, range, tick, count) then
+  elseif keep and review(raid, lead, strength, range, tick, count, options) then
     if raid.phase == "advance" then
       local decision, observer = tactics.assemble(state, home, raid, ready, tick)
       keep = decision == "wait"
         or decision == "engage" and engage(state, raid, observer or lead, power_sum, tick)
     else
-      keep = reinforce(state, home, raid, lead, tick, count)
+      local gap = options.openings and combat.opening(raid, lead, tick)
+      keep = gap and exploit(state, raid, lead, strength, count, power_sum, tick, gap)
+        or reinforce(state, home, raid, lead, tick, count)
     end
   else
     keep = false
@@ -473,9 +531,6 @@ local function advance(state, raid, surface, tick)
 end
 
 function raids.update(state, surface, tick)
-  if tick % 60 == 0 then
-    S.expire(state.fronts, tick)
-  end
   if #state.raids == 0 then
     return
   end

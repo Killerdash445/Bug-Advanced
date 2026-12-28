@@ -39,6 +39,9 @@ local function history(fronts, site, seen, tick, level, current)
     if front.breach then
       distance = math.min(distance, D.distance(site.point, front.breach))
     end
+    if front.gap then
+      distance = math.min(distance, D.distance(site.point, front.gap))
+    end
     if front.inside then
       distance = math.min(distance, D.distance(site.point, front.inside))
     end
@@ -180,8 +183,29 @@ local function stronger(best, site, score)
   return a.x < b.x or (a.x == b.x and a.y < b.y)
 end
 
+function S.current(report, home, options, tick)
+  return report.seen > (home.last_raid or -1)
+    and (not report.shared or options.level >= 4 and options.sharing ~= false)
+    and D.confidence(report, tick) >= 0.35
+end
+
+local function superseded(plan, report, site)
+  for _, newer in ipairs(plan.home.reports) do
+    if newer.seen > report.seen and S.current(newer, plan.home, plan.options, plan.tick) then
+      local observer = newer.observer or newer.kind == "clear" and newer.point
+      if observer and D.distance(observer, site.point) <= D.sight ^ 2 then
+        return true
+      end
+    end
+  end
+end
+
 local function compare(plan, report, site, best)
-  if not site.health or D.distance(plan.origin, site.point) > plan.range then
+  if
+    not site.health
+    or D.distance(plan.origin, site.point) > plan.range
+    or superseded(plan, report, site)
+  then
     return best
   end
   local history_level = plan.options.adaptive == false and 4 or plan.level
@@ -226,21 +250,22 @@ function S.plan(home, fronts, options, tick, strength)
     tick = tick,
     strength = strength,
   }
-  local best
+  local best, latest
   for i = #home.reports, 1, -1 do
     local report = home.reports[i]
-    if
-      report.sites
-      and (not report.shared or plan.level >= 4 and options.sharing ~= false)
-      and report.seen > (home.last_raid or -1)
-      and D.confidence(report, tick) >= 0.35
-    then
-      for _, site in ipairs(report.sites) do
-        best = compare(plan, report, site, best)
+    if report.sites and S.current(report, home, options, tick) then
+      if plan.level > 3 then
+        for _, site in ipairs(report.sites) do
+          best = compare(plan, report, site, best)
+        end
+      elseif not latest or report.seen > latest.seen then
+        latest = report
       end
-      if plan.level <= 3 then
-        break
-      end
+    end
+  end
+  if latest then
+    for _, site in ipairs(latest.sites) do
+      best = compare(plan, latest, site, best)
     end
   end
   return best
@@ -270,8 +295,8 @@ function S.contact(objective, report, point, level, strength, tick, fronts, curr
   end
 end
 
-function S.inside(raid, report, position, options, strength, tick, fronts)
-  local breach = raid.objective.point
+function S.inside(raid, report, position, options, strength, tick, fronts, gap)
+  local breach = gap or raid.objective.point
   local x, y = axes(raid.nest.position, breach)
   if not x or not report or not report.sites then
     return

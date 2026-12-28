@@ -78,7 +78,16 @@ end
 
 function missions.assist(state, defended, tick)
   local options = state.options
-  if defended.guard or tick < (defended.request_after or 0) or #state.jobs >= options.cap then
+  local nest = defended.nest
+  if
+    not nest.valid
+    or nest.force.name ~= "enemy"
+    or nest.surface ~= state.surface
+    or tick >= defended.alarm
+    or defended.guard
+    or tick < (defended.request_after or 0)
+    or #state.jobs >= options.cap
+  then
     return
   end
   defended.request_after = tick + 600
@@ -163,6 +172,7 @@ local function handoff(state, job, point, tick)
 end
 
 local function pursue(job, target, tick)
+  job.contact = target.position
   orders.attack(job, target)
   job.deadline = math.min(job.deadline, tick + D.chase_time)
 end
@@ -210,6 +220,10 @@ local function patrol(state, job, home, contact, target, tick)
   end
 end
 
+local function lured(job, point, options)
+  return options.disengage and job.contact and D.distance(job.contact, point) > 6 ^ 2
+end
+
 local function guard(state, job, home, tick, options)
   local ally = state.homes[job.guard]
   local nest = ally and ally.nest
@@ -233,6 +247,7 @@ local function guard(state, job, home, tick, options)
       not target.valid
       or target.force.name ~= "player"
       or target.surface ~= job.surface
+      or lured(job, target.position, options)
       or D.distance(target.position, nest.position) > D.sight ^ 2
       or D.distance(target.position, position) > D.sight ^ 2
       or orders.resting(job.unit.commandable, job.nest)
@@ -264,7 +279,7 @@ function missions.step(state, job, tick, options)
     return false
   end
   local unit, nest = job.unit, home.nest
-  if unit.surface ~= nest.surface or unit.surface ~= game.planets.nauvis.surface then
+  if unit.surface ~= nest.surface or (state.surface and unit.surface ~= state.surface) then
     return false
   end
   if job.phase == "home" and D.distance(unit.position, nest.position) <= 6 ^ 2 then
@@ -298,6 +313,7 @@ function missions.step(state, job, tick, options)
       or orders.resting(unit.commandable, job.nest)
       or target.force.name ~= "player"
       or target.surface ~= unit.surface
+      or lured(job, target.position, options)
       or D.distance(unit.position, target.position) > D.sight ^ 2
       or not D.pursuit_allowed(nest.position, target.position, job.radius, tick, job.deadline)
     then

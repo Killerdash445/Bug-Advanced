@@ -1,4 +1,71 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-28
+  Features:
+    - Added optional cover from solid modded walls, closed gates and Shield Projector barriers.
+    - Added support for standard Cold, Toxic and Explosive spitter and worm shots.
+    - Added separate switches for rocket cover, friendly shotgun fire and lingering acid damage to defences, factory buildings and flying robots.
+    - Added Hardened and Custom combat profiles. Adjust health, movement, spitter firing rate and range independently of intelligence.
+  Compatibility:
+    - New options default to off or unchanged. Combat Mechanics Overhaul keeps priority when present.
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-12-28
+  Features:
+    - First public release. Enemy scouts bring reports home, nests coordinate raids and survivors can retreat.
+    - Choose intelligence and raid pressure separately in Map settings. Wall cover for spitters and worms has separate Startup switches.
+  Bugfixes:
+    - Ignore requests for guards from nests that changed force or surface before help arrived.
+    - At levels 1 to 3, prefer the newest observation even when an older report arrived later.
+  Compatibility:
+    - Skip missing or replaced vanilla nest types and units without attacks.
+    - Keep the original mod ID, saved settings and existing cooldowns from the previews.
+    - Base Factorio is the only requirement. Corrected the project link.
+---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-12-28
+  Balancing:
+    - Let a newer complete sighting or clear report replace outdated targets within its view.
+    - From level 3, hold reinforcements during major repairs. Retreat if defenders keep at least 15% of the target's starting health restored for 1.5 seconds.
+    - Use the existing Leave stalled fights early setting to control the repair response.
+  Optimizations:
+    - Skip recruitment for stale reports and skip visibility checks when nobody is on the player team.
+  Bugfixes:
+    - Fix a crash when restoring the saved intelligence level during an upgrade from 0.3.0.
+  Compatibility:
+    - Keep existing settings, missions, raid recovery and optional integrations.
+---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-12-28
+  Features:
+    - Two new Map settings opt into supported modded bugs and up to three extra surfaces.
+    - Recognise small through behemoth defenders from Cold, Toxic, Explosive and Armoured Biters.
+    - Keep reports, alarms, raid recovery and evolution-based intelligence local to each surface.
+  Changes:
+    - Share scouting, raid, nest and route limits across surfaces. Skip space platforms.
+    - Release affected missions when a surface or species leaves coverage.
+    - Keep Nauvis and vanilla defenders as the default when installing or upgrading.
+  Compatibility:
+    - Skip defenders reserved by Bug API when installed. Base Factorio remains the only requirement.
+    - Recheck movement radius, destination and distraction before resuming or stopping an order.
+    - Leave custom acid attacks, unrelated units and existing native groups under their own control.
+---------------------------------------------------------------------------------------------------
+Version: 0.7.0
+Date: 2026-12-28
+  Features:
+    - Optionally let stone walls and closed gates intercept worm acid. Off by default.
+    - Raiding spitters look for clear shots and crowded biters can try a different angle.
+    - Spot a nearby wall opening and switch to one exposed building while the party is strong.
+    - Send critically wounded raiders home while healthy fighters reassess the battle.
+    - Let patrols break off long chases and raids abandon stalled attacks sooner.
+  Changes:
+    - Group related Mod Settings together. Six combat switches are independent of raid pressure.
+    - Share the route budget with combat positioning and limit sidesteps to two per target.
+    - Keep existing settings, active missions, reports and recovery timers when updating.
+  Compatibility:
+    - Defer spitter and worm cover separately when Combat Mechanics Overhaul handles them.
+    - No new dependencies. Both cover settings apply to all teams, even at intelligence level 0.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-28
   Features:

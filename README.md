@@ -4,17 +4,30 @@
 
 <p align="center">
   <strong>Enemy nests scout your perimeter, choose a weak point and decide when to retreat.</strong><br>
-  0.6.0 · Private preview · Factorio 2.1.25+ in the 2.1 series · <a href="LICENSE">MIT</a>
+  <strong>1.1.0 preview</strong> · Factorio 2.1.25+ in the 2.1 series · Requires only base Factorio · <a href="LICENSE">MIT</a>
 </p>
 
-**Start with intelligence 3 and Standard raid pressure.** For longer breaks between raids,
-try Relaxed pressure. To try every new tactic, set intelligence to **5** in
-**Settings → Mod settings → Map → Bug Advanced**. Keep automatic scaling off for a fixed level.
+[Quick start](#quick-start) · [Intelligence](#intelligence-and-settings) · [Raids](#how-raids-work) · [Wall cover](#how-cover-works) · [Combat settings](#combat-settings) · [Compatibility](#compatibility) · [Upgrades and removal](#upgrades-and-removal)
 
-Bug Advanced runs on base Factorio alone. Existing saves use the same mod ID,
-`supreme-combat-bugs`. You can use it without Bug Manager, Bug API or Space Age.
+## Quick start
 
-[Levels and settings](#configure-the-preview) · [Raids](#how-raids-work) · [Colony cooperation](#how-nests-cooperate) · [Spitter cover](#how-cover-works) · [Install or remove](#try-the-preview)
+1. Back up your save. For this preview, place `supreme-combat-bugs_1.1.0.zip` in your
+   mods folder. Leave the ZIP intact.
+2. Start with **Intelligence 3** and **Standard** raid pressure. Open
+   **Settings → Mod settings → Map → Bug Advanced** to adjust them during play.
+3. Under **Startup**, choose which acid shots walls and gates intercept. Spitter cover
+   starts on and worm cover starts off. Changing either requires a restart.
+
+| If you want to… | Change this |
+| --- | --- |
+| See more coordinated attacks and reinforcements | Set intelligence to **4**. Keep automatic scaling off for a fixed level. |
+| Let nests learn from recent losses | Set intelligence to **5** and leave **Learn from outcomes** enabled. |
+| Keep the tactics and space out raids | Select **Relaxed** raid pressure. |
+| Keep wall cover alone | Set intelligence to **0**. |
+| Get personal scout warnings | Under **Per player**, set **Enemy sightings** to **Scouts only**. |
+
+Bug Advanced needs no separate management panel. All shared settings use Factorio’s
+normal permissions. On a server, use the same mod versions and startup settings on all clients.
 
 ## What the bugs do
 
@@ -28,16 +41,37 @@ Bug Advanced runs on base Factorio alone. Existing saves use the same mod ID,
   three minutes of game time. At level 4 or 5, one nest within 96 tiles can
   receive a less certain copy after a delay of at least ten seconds. Reports travel one hop.
 
-This preview covers vanilla biters and spitters attached to standard enemy nests on Nauvis,
-opposed to the default player force. Nests need pollution, an attack or recent intelligence
-and enough available defenders. Quiet regions may stay quiet. Peaceful mode and ceasefires
-suspend these missions. Native expansion, ordinary raids and diplomacy keep their own rules.
+Nests need pollution, an attack or recent intelligence and enough available defenders.
+Peaceful mode pauses missions on that surface. A ceasefire or friendship in either direction
+stops missions against the player force. Native expansion and ordinary raids continue to use
+Factorio’s rules.
+
+## Choose which bugs to manage
+
+By default, the mod directs vanilla biters and spitters from standard enemy nests on Nauvis.
+To expand coverage, open **Settings → Mod settings → Map → Bug Advanced**.
+
+| Coverage setting | How to use it |
+| --- | --- |
+| **Include supported modded bugs** | Tick to include Cold, Toxic, Explosive and Armoured Biters when installed. Covers small through behemoth defenders at eligible nests. |
+| **Additional surface names** | Enter exact names separated by commas, such as `arena, frontier`. Leave blank for Nauvis alone. |
+
+The first three distinct, existing extra surfaces are used. Missing names are checked again
+when surfaces appear or change name. Space platforms are skipped. Lists over 512 bytes
+are ignored. Adding a surface never creates a planet, nest or unit. It must already have
+eligible enemies. Pentapods, demolishers, custom forces and unrelated units are outside its scope.
+
+**Each surface has its own scouting reports, alarms and raid recovery.** The scout, raid,
+nest and route limits are shared across the save. Removing a name or turning off modded
+bugs releases affected missions. A renamed surface must match the list to stay active.
 
 ## How raids work
 
 1. **Pick a target.** A scout or patrol must bring a report home. The nest weighs the
    value of exposed buildings, weak walls and gates against distance, wall layers and
    nearby turrets. It needs at least two healthy idle fighters beyond its garrison.
+   A fresh, complete sighting replaces older targets within the scout’s view. A scout
+   that finds an empty site can stop the nest sending another party there.
 2. **Get into position.** When scouts confirm a less guarded side, three or more fighters
    can split between the front and a flank. Spitters aim to stop farther back. The front
    group checks the target again. Repairs or new crossfire can change their decision.
@@ -71,30 +105,55 @@ scout. Repeated losses make the same approach less appealing. A nest remembers t
 of a lost scout without learning what killed it. Recent outcomes can reach one nearby nest at
 reduced weight. Old results fade, and another raid still needs a fresh report.
 
-## Configure the preview
+## Intelligence and settings
 
 **Intelligence** changes how the enemy chooses and approaches targets. Higher levels build
 on lower ones. You can change the number while playing.
 
 | Level | Behaviour |
 | ---: | --- |
-| 0 | Release managed units and leave enemy decisions to Factorio. Spitter cover stays independent. |
+| 0 | Release managed units and leave enemy decisions to Factorio. Startup combat settings stay active. |
 | 1 | Check nearby weak points, avoid unsafe fights and retreat. Scout and patrol destinations are limited to 32 tiles from home. |
-| 2 | Use full scouting distances, patrol circuits, short pursuits and local detours. Give less weight to older sightings. |
+| 2 | Use full scouting distances, patrol circuits, short pursuits, local detours and combat positioning. Give less weight to older sightings. |
 | **3** | **Default.** Compare defences, coordinate attacks, flank and exploit breaches. |
 | 4 | Share sightings, mount joint raids, send reinforcements and assist neighbouring nests. |
 | 5 | Adapt scouting routes and target choices to earlier successes and losses. |
+
+### Combat settings
+
+Under **Map → Bug Advanced**, the six **Combat** switches start on. These affect missions
+organised by Bug Advanced. The game still controls ordinary attack groups.
+
+| Switch | From level | Effect |
+| --- | ---: | --- |
+| Find clear shots | 2 | A raiding spitter can sidestep a blocked shot when Bug Advanced handles its acid. |
+| Spread crowded biters | 2 | A biter caught behind another can approach from a different angle. |
+| Use nearby openings | 3 | If a neighbouring wall disappears during a fight, a strong party can switch to one exposed building. Rebuilding the wall before the check blocks the switch. |
+| Leave stalled fights early | 1 | Retreat after four seconds without progress. From level 3, major repairs can also force a retreat. Off disables the repair response and restores the six-second limit. |
+| Break off long chases | 2 | Patrols and guards stop chasing when a target moves more than six tiles from first contact. Normal sight, territory and time limits always apply. |
+| Send wounded raiders home | 1 | Raiders at 30% health or lower head home during combat. The nest cannot reuse their slots to send more fighters. |
+
+**Repairs can turn a raid around.** If a wall started the fight at 200 health and fell
+to 80, repair it to 110. Keep it there or higher for at least 1.5 game seconds and
+the party withdraws on its next check. The threshold is 15% of the target’s starting
+health above its lowest point in that fight. At levels 4 and 5, these repairs also
+hold back reinforcements if enabled.
+
+**Two ways through a wall.** Turn on **Raids · Exploit own breaches** for a follow-up after
+a party breaks its target. **Combat · Use nearby openings** lets it use a different opening
+within four tiles while that target still stands. Each raid gets at most one follow-up.
+A repaired gap, visible turret or weakened party can prevent it.
 
 ### Colony settings
 
 | Map setting | Default | What it controls |
 | --- | --- | --- |
-| Share regional intelligence | On | From level 4, relay sightings and enable joint raids when both coordination and flanking are on. |
+| Share local reports | On | From level 4, relay sightings and enable joint raids when both coordination and flanking are on. |
 | Assist nearby nests | On | From level 4, respond to a nearby alarm if patrols are enabled. |
-| Adapt to raid outcomes | On | At level 5, use previous results when choosing approaches. Turning this off clears learned outcomes. |
-| Outcome memory | 10 min | Keep up to eight raid results per nest for 1–30 game minutes. Scout reports still last three minutes. |
-| Scale intelligence with evolution | Off | Read enemy evolution on Nauvis every ten game seconds. Manual level 0 always stops management. |
-| Automatic minimum / maximum level | 1 / 5 | Limit automatic levels. If the minimum exceeds the maximum, the maximum wins. |
+| Learn from outcomes | On | At level 5, use previous results when choosing approaches. Turning this off clears learned outcomes. |
+| Memory | 10 min | Keep up to eight raid results per nest for 1–30 game minutes. Scout reports still last three minutes. |
+| Scale with evolution | Off | Read enemy evolution on each selected surface every ten game seconds. Manual level 0 always stops management. |
+| Automatic minimum / maximum | 1 / 5 | Limit automatic levels. If the minimum exceeds the maximum, the maximum wins. |
 
 With scaling on, intelligence rises from 1 to 5 as evolution reaches **20%, 40%, 60% and 80%**.
 Scaling leaves evolution, raid pressure, health and damage unchanged. Set a fixed level by
@@ -109,7 +168,7 @@ All five switches start on. Each takes effect at its listed intelligence level o
 | Prioritise infrastructure | 3 | Weigh power, roboports, radar and production sites. A strong party can challenge a lone turret. |
 | Coordinate attacks | 3 | Wait for both approaches and give crowded fighters time to retry. |
 | Flank defences | 3 | Approach from the less guarded side. Smaller parties take one route. |
-| Exploit breaches | 3 | Attack one building behind a fresh opening before withdrawing. |
+| Exploit own breaches | 3 | Attack one building behind a fresh opening before withdrawing. |
 | Send reinforcements | 4 | Send up to two spare fighters from the same nest in one wave. |
 
 **The raid limit includes everyone sent.** On Standard, a party that sends three fighters
@@ -121,14 +180,14 @@ stretches of terrain and weighs known turret positions. Nearby raiders of the sa
 share a waypoint. From level 3, a party waits up to three game seconds for two thirds of
 its fighters to reach sight range. If too few arrive, the party withdraws.
 
-With recovery enabled at level 2 or higher, a stuck bug can try a small correction, a wider detour, a fresh direct route and a final
-approach from another side. A failed outbound leg leads to withdrawal. A failed trip home
-ends the assignment. Dense defences and isolated islands can still prevent a crossing.
+With recovery enabled at level 2 or higher, a stuck bug can try a small correction,
+a wider detour, a fresh direct route and a final approach from another side. A failed
+outbound leg leads to withdrawal. A failed trip home ends the assignment. Dense defences and isolated islands can still prevent a crossing.
 
 **Raid pressure** controls deployment size and pacing. It leaves damage, health and evolution
 unchanged. Recovery starts when the last member leaves the mission.
 
-| Pressure | Fighters per raid | Minimum recovery | Simultaneous raids on Nauvis |
+| Pressure | Fighters per raid | Minimum recovery | Simultaneous raids across the save |
 | --- | ---: | ---: | ---: |
 | Relaxed | Up to 3 | 5 min | 1 |
 | **Standard** | **Up to 4** | **3 min** | **2** |
@@ -137,7 +196,7 @@ unchanged. Recovery starts when the last member leaves the mission.
 
 Lowering the fighter cap also limits unsent reinforcements. Returning parties still count
 towards the raid limit. Existing recovery timers keep their original duration.
-**Launch raids from reports** starts on. Switch it off to recall them and keep reconnaissance running.
+**Raids · Launch from reports** starts on. Switch it off to recall them and keep reconnaissance running.
 
 ### Other Map settings
 
@@ -147,15 +206,15 @@ towards the raid limit. Existing recovery timers keep their original duration.
 | Patrol nest approaches | On | Patrol circuits and short pursuits |
 | Scout distance | 64 tiles | Distance to the observation point |
 | Patrol radius | 32 tiles | Patrol waypoints and pursuit boundary |
-| Keep defenders near each nest | 3 | Eligible defenders the mod must leave behind when recruiting |
-| Maximum active scouts and patrols | 12 | Shared limit across Nauvis, including return trips |
-| Compare local routes | On | From level 2, check obstacles and known danger and remember the way home |
+| Defenders to keep at home | 3 | Eligible defenders the mod must leave behind when recruiting |
+| Active scouts and patrols | 12 | Shared limit across all selected surfaces, including return trips |
+| Compare routes | On | From level 2, check obstacles and known danger and remember the way home |
 | Recover stuck bugs | On | From level 2, try up to four corrections per leg independently of route comparison |
-| Route checks per 10 ticks | 3 | Share 1–8 checks across all active trips. Lower this to spend less time comparing routes |
+| Route checks per 10 ticks | 3 | Share 1–8 checks across journeys and combat positioning. At most one fighter checks positions per update |
 
 Lowering the cap allows existing trips to finish. Turn scouts and patrols off together to
 release all managed bugs and clear scouting reports. Raid recovery timers remain in effect.
-The startup option for spitter cover remains independent.
+Startup combat settings remain independent.
 
 Under **Per player**, choose **Enemy sightings** to receive scout alerts or include patrols.
 Alerts start off. Each message marks the centre of a currently visible chunk, with at most
@@ -163,53 +222,118 @@ one message per game minute. The location is a snapshot and does not track the u
 
 ## How cover works
 
+**Walls block spitter shots** and **Walls block worm shots** are separate Startup settings.
+Each applies to all forces and surfaces for the four supported vanilla sizes. Restart after changing them.
+
 | Situation | Outcome |
 | --- | --- |
-| Small, medium, big or behemoth spitter fires through a hostile wall | Acid hits the wall and forms a pool at the impact point. |
+| A covered attack hits a hostile stone wall or closed gate | Acid hits the wall and forms a pool at the impact point. |
 | A gate opens or the wall breaks before the shot reaches it | The opening lets the shot through. |
-| A spitter fires over its own or an allied wall | The shot passes through friendly cover. |
+| A spitter or worm fires over its own or an allied wall | The shot passes through friendly cover. |
 | A target moves away after launch | Acid lands at the original aim point. |
 
-**Leave room behind walls.** Splash and acid pools can still reach nearby structures.
-Keep vulnerable equipment back from the front line.
+**Leave room behind walls.** Splashes and secondary explosions can reach past the point
+of impact. A wall stops the incoming shot. It cannot contain the whole explosion.
 
-## Try the preview
+### Modded cover
 
-1. Back up your save. Put `supreme-combat-bugs_0.6.0.zip` in the Factorio mods folder.
-2. Open **Settings → Mod settings → Startup → Bug Advanced**.
-3. Leave **Walls block spitter shots** enabled and restart. In multiplayer, use the same
-   build and startup settings on the server and clients.
+In **Settings → Mod settings → Startup → Bug Advanced**, select the attacks to block,
+then choose the extra walls and creatures in your pack. Restart Factorio after making changes.
 
-**Upgrading from 0.5.0** keeps your level, active assignments and recovery timers. The new
-settings apply to eligible nests. Automatic scaling starts off.
+| Option | Effect |
+| --- | --- |
+| **Include modded walls and gates** | Adds wall and gate variants with a solid player collision box. Open gates let shots pass. |
+| **Include Shield Projector barriers** | Active barriers can intercept the selected shots. Ordinary vehicles keep their own collision rules. |
+| **Include supported modded bugs** | Applies the selected combat settings to small through behemoth Cold, Toxic and Explosive Biters. Armoured Biters support stat changes. |
 
-**Upgrading from 0.4.0** keeps your level, reports and recovery timers. Parties already
-in the field finish without adding a siege target or calling reinforcements.
+The **Map** option for modded bugs controls which nests can scout and raid. The **Startup**
+option controls combat even for units outside managed raids. Both are off by default.
+Supported modded shots aim at the ground and keep the original impact effects. Secondary
+streams, splash and clouds still follow their own rules. Custom bosses and unusual attacks
+are outside the conversion list.
 
-**Upgrading from 0.3.0** preserves the previous intelligence selection. Basic becomes 1,
-Observant 2, Tactical 3, Strategic 4 and Adaptive 5. A save with Adaptive selected will
-therefore start at 5. Existing reports, raid cooldowns and compatible trips carry over.
+## Combat settings
 
-**To remove the mod**, back up your world, set intelligence to 0 and let the simulation run
-for a moment. Save, close the game or stop the server, remove the mod and reload. Direct
-removal can leave a native command running until it finishes. Custom shots in flight can
-disappear. Damage and losses that already happened remain.
+These **Startup** settings apply across teams and surfaces, including friendly bugs.
+All new switches start off. Intelligence and raid pressure still have their own Map settings.
+
+| Setting | What changes |
+| --- | --- |
+| **Walls block rockets** | Standard and explosive rockets collide with hostile cover. Friendly cover lets them through. Blast damage can still reach nearby allies. |
+| **Shotguns ignore friendly targets** | Standard and piercing pellets pass through friendly targets on their way to an enemy. |
+| **Acid pools** | Separately allow lingering damage to defences, factory buildings and flying robots. These switches leave the initial impact alone. |
+
+Defences include walls, gates and player turrets. Factory targets include production
+machines, belts, storage, inserters, pipes, roboports, radar and power equipment.
+Rails, trains and individual custom weapons keep their own rules.
+
+### Combat stats
+
+| Profile | Effect |
+| --- | --- |
+| **Unchanged** | Keeps the stats supplied by the game and installed mods. This is the default. |
+| **Hardened** | Sets unit and worm health to 150%, walking speed to 120%, spitter range to 105%, spitter firing rate to 133% and worm range to 110%. Nest health stays unchanged. |
+| **Custom** | Adjust each of those values and nest health separately. 100% keeps the original value. |
+
+**Switching from Combat Mechanics Overhaul?** Back up the save and test a copy first.
+Remove the other mod from the copy, then select the Startup options you want.
+For tougher enemies with protected walls, try **Hardened** with both spitter and worm cover.
+Existing settings from another mod are never imported automatically. Compare the result
+before changing your server. Player movement, tree collisions and unrelated projectile
+rules may change when you remove another combat mod.
+
+## Upgrades and removal
+
+**Existing world** — Back up your save and keep the same mod ID, `supreme-combat-bugs`.
+Upgrade in place. Removing the old version and saving without it first discards the mod’s
+saved state. Extra surfaces, modded species and evolution scaling are opt-in.
+
+**Upgrading from 1.0.0** — Your existing cover choices and AI settings carry over.
+The new combat settings are optional. Keep **Unchanged** to leave existing stats alone.
+
+**Coming from a 0.x preview** — Bug Advanced reads the earlier save formats directly.
+The five named intelligence choices from 0.3.0 convert to levels 1 through 5 in order.
+Existing cooldowns keep their original duration. New options use their defaults.
+Keep a backup if you need to go back to an older version.
+
+**To remove** — Set intelligence to **0**, let the simulation run for a moment and save.
+Stop the server or close the game, remove the mod and reload. Direct removal can leave a
+native order running until it finishes. Custom shots in flight can disappear. Damage and
+losses that already happened remain.
 
 ## Compatibility
 
-- If Combat Mechanics Overhaul handles spitter blocking, Bug Advanced defers to it.
-  Disabling that mod can also change unrelated combat rules. Test the switch on a copied save.
-- The preview targets the standard acid attacks, stone walls and gates. Worms, custom
-  spitter species and modded wall types keep their own rules. A replaced attack can be
-  skipped independently of the other sizes.
+Bug Advanced works independently of Bug API, Bug Manager and Space Age.
+
+- When Combat Mechanics Overhaul is installed, it controls combat stats, pools, rockets
+  and shotguns. Bug Advanced defers separately to each enabled spitter or worm cover rule.
+  Extra cover only applies to projectiles handled by Bug Advanced.
+- Other mods can change attacks and collision rules. Bug Advanced checks each supported
+  attack separately and skips incompatible replacements. Shield Projector and all
+  supported creature mods are optional.
 - Factorio handles movement and projectile collisions. Scouting uses a bounded schedule,
-  tracks up to 192 nests and runs one mission per nest. The mod checks one party every
+  tracks up to 192 nests across all selected surfaces and runs one mission per nest. The mod checks one party every
   ten ticks. It leaves native raids outside its deployment limits.
+- With Bug API installed, Bug Advanced checks for reserved units before recruitment and
+  during missions. If the reservation interface is incompatible, management pauses.
+  Bug Advanced never reserves units through Bug API or changes its policies.
 - Existing groups and unrelated orders are left alone. A mod issuing the same short wander
   command as Factorio to a nest defender can be indistinguishable from native behaviour.
   Disable scouting and patrols if another AI mod needs exclusive control of these units.
 
 Do not assume two enemy AI mods can direct the same defenders safely. Rampant and Rampant
-Fixed have not been validated with this preview.
+Fixed have not been validated with this release.
+
+## Troubleshooting
+
+**No new raids?** Check the selected surface, enemy hostility, peaceful mode and intelligence
+level. Leave scouts or patrols enabled. A nest needs a delivered report, enough spare
+defenders and an area outside its recovery period. Losing a scout can prevent a raid.
+
+**Still seeing acid damage?** Check who controls the attack and whether splash reached your
+buildings. Custom spitters can use a different attack.
+
+When reporting a problem, include the game and mod versions, affected surface, relevant
+settings and steps to reproduce. Remove private details from any shared logs.
 
 [Changelog](supreme-combat-bugs/changelog.txt) · [Mod source](supreme-combat-bugs/) · Killerdash117

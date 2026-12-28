@@ -3,8 +3,8 @@ local intel = require("scripts.intelligence")
 local missions = require("scripts.missions")
 local raids = require("scripts.raids")
 local S = require("scripts.strategy")
-
-local nest_names = { "biter-spawner", "spitter-spawner" }
+local species = require("scripts.species")
+local worlds = require("scripts.worlds")
 
 local function options(surface)
   local s = settings.global
@@ -28,6 +28,12 @@ local function options(surface)
     cap = s["scb-active-limit"].value,
     raids = s["scb-raids"].value,
     level = level,
+    positioning = level >= 2 and s["scb-spitter-positioning"].value,
+    spacing = level >= 2 and s["scb-melee-spacing"].value,
+    openings = level >= 3 and s["scb-breach-awareness"].value,
+    abandon = s["scb-abandon-targets"].value,
+    disengage = s["scb-disengage"].value,
+    wounded = s["scb-wounded-retreat"].value,
     targeting = level >= 3 and s["scb-targeting"].value,
     coordination = level >= 3 and s["scb-coordination"].value,
     flanking = level >= 3 and s["scb-flanking"].value,
@@ -60,6 +66,17 @@ local function refresh(state, surface, tick)
       intel.expire(state.homes[id], current, tick)
     end
   end
+end
+
+local function configure()
+  local settings_map = settings.global
+  local planet = game.planets.nauvis
+  local primary = planet and planet.surface
+  local names = settings_map["scb-extra-surfaces"].value
+  local selected = worlds.selected(primary, names, game.surfaces)
+  local extra = settings_map["scb-modded-bugs"].value
+  local catalog = species.catalog(extra, script.active_mods, prototypes.entity)
+  worlds.configure(primary, selected, catalog, refresh, game.tick)
 end
 
 local function initialise()
@@ -96,52 +113,39 @@ local function initialise()
   if state.version == 4 then
     state.version = 5
   end
-  local planet = game.planets.nauvis
-  refresh(state, planet and planet.surface, game.tick)
+  if state.version == 5 then
+    state.version = 6
+  end
+  if state.version == 6 then
+    state.version = 7
+  end
+  storage.worlds = storage.worlds or {}
+  storage.histories = storage.histories or {}
+  storage.reservation_check = species.check_api(script.active_mods["bug-api"], remote)
+  if storage.reservation_check == false then
+    log("Bug Advanced: Bug API reservation checks unavailable, skipping recruitment")
+  end
+  configure()
 end
 
-local function territory()
-  local planet = game.planets.nauvis
-  local surface = planet and planet.surface
-  if not surface or surface.peaceful_mode then
-    return
-  end
+local function hostile()
   local enemy, player = game.forces.enemy, game.forces.player
-  if
-    enemy.is_enemy(player)
+  return enemy.is_enemy(player)
     and player.is_enemy(enemy)
     and not enemy.get_friend(player)
     and not player.get_friend(enemy)
-  then
-    return surface
-  end
-end
-
-local function remove_home(state, index)
-  local id = table.remove(state.order, index)
-  state.homes[id] = nil
 end
 
 local function register(state, nest, tick)
-  if
-    not nest.valid
-    or nest.force.name ~= "enemy"
-    or (nest.name ~= nest_names[1] and nest.name ~= nest_names[2])
-  then
+  if not nest.valid or nest.force.name ~= "enemy" or not state.catalog.accepts[nest.name] then
     return
   end
   local id = nest.unit_number
   if state.homes[id] then
     return state.homes[id]
   end
-  if #state.order >= D.home_limit then
-    local i = (state.replace - 1) % #state.order + 1
-    state.replace = i + 1
-    local old = state.homes[state.order[i]]
-    if old.active or old.raid or old.guard or tick < old.protected_until or old.pending then
-      return
-    end
-    remove_home(state, i)
+  if not worlds.make_room(state, tick) then
+    return
   end
   local home = {
     id = id,
@@ -158,14 +162,17 @@ local function register(state, nest, tick)
 end
 
 local function notice(nest, alarm)
-  local state = storage.recon
-  if not state or state.paused or not nest or not nest.valid or state.options.level == 0 then
+  if not nest or not nest.valid or not storage.worlds then
+    return
+  end
+  local state = worlds.find(nest.surface)
+  if not state or state.paused or state.options.level == 0 then
     return
   end
   if not alarm and state.homes[nest.unit_number] then
     return
   end
-  if nest.surface ~= territory() then
+  if nest.surface.peaceful_mode or not hostile() then
     return
   end
   local home = register(state, nest, game.tick)
@@ -200,7 +207,7 @@ local function discover(state, surface, tick)
       for _, nest in
         ipairs(surface.find_entities_filtered({
           area = chunk.area,
-          name = nest_names,
+          name = state.catalog.nests,
           force = "enemy",
           limit = 12,
         }))
@@ -211,7 +218,7 @@ local function discover(state, surface, tick)
   end
 end
 
-local function inspect_home(state, surface, tick)
+local function inspect_home(state, surface, tick, other_jobs, launch)
   if #state.order == 0 then
     return
   end
@@ -219,7 +226,7 @@ local function inspect_home(state, surface, tick)
   local home = state.homes[state.order[index]]
   local nest = home.nest
   if not nest.valid or nest.surface ~= surface or nest.force.name ~= "enemy" then
-    remove_home(state, index)
+    worlds.remove_home(state, index)
     return
   end
   state.home_cursor = index + 1
@@ -227,7 +234,8 @@ local function inspect_home(state, surface, tick)
   if state.options.sharing then
     intel.share(state, home, tick)
   end
-  if state.options.assistance then
+  local capacity = state.options.cap - other_jobs
+  if state.options.assistance and #state.jobs < capacity then
     local defended = state.homes[state.distress] or home
     state.distress = nil
     if
@@ -242,10 +250,10 @@ local function inspect_home(state, surface, tick)
   if home.active or home.raid or tick < home.due then
     return
   end
-  if raids.dispatch(state, home, tick, state.options) then
+  if launch and raids.dispatch(state, home, tick, state.options) then
     return
   end
-  if #state.jobs < state.options.cap then
+  if #state.jobs < capacity then
     home.due = tick + 600
     missions.dispatch(state, home, tick, state.options)
     if home.active then
@@ -256,45 +264,35 @@ local function inspect_home(state, surface, tick)
   end
 end
 
-local function pause(state, tick)
-  if state.paused then
-    return
-  end
-  raids.cancel(state, tick)
-  for i = #state.jobs, 1, -1 do
-    missions.release(state, i, tick)
-  end
-  state.distress = nil
-  state.homes, state.order, state.alerts = {}, {}, {}
-  state.chunks, state.discovered, state.paused = nil, false, true
-end
-
 local function update(event)
-  local state = storage.recon
-  local config, tick = state.options, event.tick
-  local surface = config.level > 0 and (config.scout or config.patrol) and territory()
-  if not surface then
-    pause(state, tick)
-    return
-  end
-  if config.automatic and (state.paused or tick >= state.check_level) then
-    refresh(state, surface, tick)
-    config = state.options
-  end
-  state.paused = false
-  state.probes = config.budget
-  raids.update(state, surface, tick)
-  for _ = 1, math.min(#state.jobs, D.job_batch) do
-    local index = (state.job_cursor - 1) % #state.jobs + 1
-    if missions.step(state, state.jobs[index], tick, config) then
-      state.job_cursor = index + 1
+  local tick = event.tick
+  local can_attack = storage.reservation_check ~= false and hostile()
+  local budget
+  for _, state in ipairs(storage.worlds) do
+    local config = state.options
+    local surface = state.surface
+    if
+      not can_attack
+      or #state.catalog.units == 0
+      or #state.catalog.nests == 0
+      or config.level == 0
+      or not (config.scout or config.patrol)
+      or not surface.valid
+      or surface.peaceful_mode
+      or surface.platform
+    then
+      worlds.pause(state, tick)
     else
-      missions.release(state, index, tick)
-      state.job_cursor = index
+      if config.automatic and (state.paused or tick >= state.check_level) then
+        refresh(state, surface, tick)
+      end
+      state.paused = false
+      budget = config.budget
     end
   end
-  discover(state, surface, tick)
-  inspect_home(state, surface, tick)
+  if budget then
+    worlds.update(tick, budget, discover, inspect_home)
+  end
 end
 
 script.on_init(initialise)
@@ -302,12 +300,15 @@ script.on_configuration_changed(initialise)
 script.on_nth_tick(D.interval, update)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+  if not storage.worlds or not storage.histories then
+    return
+  end
   if event.setting_type == "runtime-global" and event.setting:sub(1, 4) == "scb-" then
-    local state = storage.recon
-    local planet = game.planets.nauvis
-    refresh(state, planet and planet.surface, event.tick)
-    if state.options.level == 0 then
-      pause(state, event.tick)
+    configure()
+    for _, state in ipairs(storage.worlds) do
+      if state.options.level == 0 or not (state.options.scout or state.options.patrol) then
+        worlds.pause(state, event.tick)
+      end
     end
   end
 end)
@@ -329,16 +330,35 @@ end, { { filter = "type", type = "unit-spawner" } })
 script.on_event(
   { defines.events.on_pre_surface_deleted, defines.events.on_pre_surface_cleared },
   function(event)
-    local planet = game.planets.nauvis
-    if planet and planet.surface and planet.surface.index == event.surface_index then
-      pause(storage.recon, event.tick)
+    if not storage.worlds then
+      return
     end
+    local state = worlds.find(game.surfaces[event.surface_index])
+    if state then
+      worlds.pause(state, event.tick)
+      state.fronts = {}
+    end
+    storage.histories[event.surface_index] = nil
   end
 )
+
+script.on_event({
+  defines.events.on_surface_created,
+  defines.events.on_surface_renamed,
+  defines.events.on_surface_cleared,
+  defines.events.on_surface_deleted,
+  defines.events.on_surface_imported,
+}, function()
+  if storage.worlds then
+    configure()
+  end
+end)
 
 script.on_event(
   { defines.events.on_player_removed, defines.events.on_player_changed_force },
   function(event)
-    storage.recon.alerts[event.player_index] = nil
+    if storage.recon and storage.recon.alerts then
+      storage.recon.alerts[event.player_index] = nil
+    end
   end
 )

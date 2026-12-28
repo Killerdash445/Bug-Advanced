@@ -1,25 +1,46 @@
-if not settings.startup["scb-spitter-cover"].value then
-  return
+local function enabled(family)
+  if not settings.startup["scb-" .. family .. "-cover"].value then
+    return false
+  end
+  local overhaul = settings.startup[family .. "-spit-blockable"]
+  if mods["combat-mechanics-overhaul"] and (not overhaul or overhaul.value) then
+    log("Bug Advanced: leaving " .. family .. " attacks to Combat Mechanics Overhaul")
+    return false
+  end
+  return true
 end
 
-local overhaul = settings.startup["spitter-spit-blockable"]
-if mods["combat-mechanics-overhaul"] and (not overhaul or overhaul.value) then
-  log("Bug Advanced: leaving spitter attacks to Combat Mechanics Overhaul")
-  return
+local cover = require("scripts.cover")
+local species = require("scripts.species")
+local include_mods = settings.startup["scb-modded-combat"].value
+if not mods["combat-mechanics-overhaul"] then
+  local balance = require("scripts.balance")
+  local pools = require("scripts.pools")
+  balance(include_mods)
+  pools(include_mods)
+  cover.shotguns()
 end
 
-local masks = require("collision-mask-util")
-local layer = "scb_spitter_cover"
-local sizes = { "small", "medium", "big", "behemoth" }
-local wall = data.raw.wall and data.raw.wall["stone-wall"]
-local gate = data.raw.gate and data.raw.gate.gate
+local spitters, worms = enabled("spitter"), enabled("worm")
 
-if not (wall or gate) or data.raw["collision-layer"][layer] then
-  log("Bug Advanced: cover unavailable, preserving spitter attacks")
-  return
+local function matches(name, size, family, variant)
+  if not variant then
+    return name == "acid-stream-" .. family .. "-" .. size
+  end
+  local suffix = family == "worm" and "-t" or ""
+  for _, scale in ipairs({ "small", "big" }) do
+    local base = variant.stream .. "-stream-" .. scale
+    if name == base .. suffix or (variant.kind == "toxic" and name == base) then
+      return true
+    end
+    if variant.cluster and name == variant.cluster .. "-projectile-" .. scale .. suffix then
+      return true
+    end
+  end
+  return false
 end
 
-local function get_stream(attack, size)
+local function get_stream(attack, size, family, variant)
   if not attack or attack.type ~= "stream" then
     return
   end
@@ -36,12 +57,24 @@ local function get_stream(attack, size)
   if not action or action.type ~= "direct" or not delivery or delivery.type ~= "stream" then
     return
   end
-  if delivery.source_offset or delivery.stream ~= "acid-stream-spitter-" .. size then
+  if not matches(delivery.stream, size, family, variant) then
+    return
+  end
+  local offset = delivery.source_offset
+  if family == "worm" then
+    if not offset or offset[1] ~= 0.15 or offset[2] ~= -0.5 then
+      return
+    end
+  elseif offset then
     return
   end
 
   local stream = data.raw.stream and data.raw.stream[delivery.stream]
-  if not stream or stream.action or stream.target_initial_position_only ~= true then
+  if
+    not stream
+    or stream.action
+    or (not variant and stream.target_initial_position_only ~= true)
+  then
     return
   end
   if stream.initial_action and stream.particle and stream.particle_horizontal_speed then
@@ -56,11 +89,6 @@ local function make_projectile(name, stream)
     flags = { "not-on-map" },
     hidden = true,
     acceleration = 0,
-    force_condition = "enemy",
-    hit_collision_mask = { layers = { [layer] = true } },
-    hit_at_collision_position = true,
-    -- A vanilla wall extends 0.29 tiles from its centre. Cover the seam between adjacent walls.
-    collision_box = { { -0.22, -0.22 }, { 0.22, 0.22 } },
     animation = table.deepcopy(stream.particle),
     shadow = table.deepcopy(stream.shadow),
     action = table.deepcopy(stream.initial_action),
@@ -70,7 +98,7 @@ end
 local function make_attack(original, stream, name)
   local attack = table.deepcopy(original)
   attack.type = "projectile"
-  -- Stream muzzle offsets put larger spitters' shots beside the wall in ground coordinates.
+  -- Stream muzzle offsets can put the projectile on the far side of a wall.
   attack.projectile_creation_parameters = nil
   attack.projectile_creation_distance = 0.5
   attack.apply_projection_to_projectile_creation_position = false
@@ -82,46 +110,53 @@ local function make_attack(original, stream, name)
   action.radius = 0
   local delivery = action.action_delivery
   delivery.type = "projectile"
-  delivery.stream = nil
+  delivery.stream, delivery.source_offset = nil, nil
   delivery.projectile = name
   delivery.starting_speed = stream.particle_horizontal_speed
   return attack
 end
 
-local function add_cover(entity)
-  local mask = table.deepcopy(masks.get_mask(entity))
-  mask.layers[layer] = true
-  entity.collision_mask = mask
+local changes = {}
+local function prepare(unit, size, family, variant)
+  if not unit then
+    return
+  end
+  local stream = get_stream(unit.attack_parameters, size, family, variant)
+  local prefix = variant and size .. "-" .. variant.kind or size
+  local name = "scb-" .. prefix .. (family == "worm" and "-worm-spit" or "-spit")
+  if not stream or data.raw.projectile[name] then
+    log("Bug Advanced: skipping unsupported " .. unit.name .. " attack")
+    return
+  end
+  local projectile = make_projectile(name, stream)
+  if variant then
+    projectile.localised_name = unit.localised_name or { "entity-name." .. unit.name }
+  end
+  changes[#changes + 1] = {
+    unit = unit,
+    projectile = projectile,
+    attack = make_attack(unit.attack_parameters, stream, name),
+  }
 end
 
-local changes = {}
-for _, size in ipairs(sizes) do
-  local unit = data.raw.unit and data.raw.unit[size .. "-spitter"]
-  local stream = unit and get_stream(unit.attack_parameters, size)
-  local name = "scb-" .. size .. "-spit"
-  if stream and not (data.raw.projectile and data.raw.projectile[name]) then
-    changes[#changes + 1] = {
-      unit = unit,
-      projectile = make_projectile(name, stream),
-      attack = make_attack(unit.attack_parameters, stream, name),
-    }
-  else
-    log("Bug Advanced: skipping unsupported " .. size .. " spitter attack")
+local function prepare_family(variant)
+  for _, size in ipairs(species.sizes) do
+    local prefix = variant and size .. "-" .. variant.kind or size
+    if spitters and data.raw.unit then
+      prepare(data.raw.unit[prefix .. "-spitter"], size, "spitter", variant)
+    end
+    if worms and data.raw.turret then
+      prepare(data.raw.turret[prefix .. "-worm-turret"], size, "worm", variant)
+    end
   end
 end
 
-if #changes == 0 then
-  return
+prepare_family()
+if include_mods then
+  for _, variant in ipairs(species.families) do
+    if variant.stream and mods[variant.mod] then
+      prepare_family(variant)
+    end
+  end
 end
-
-data:extend({ { type = "collision-layer", name = layer } })
-if wall then
-  add_cover(wall)
-end
-if gate then
-  add_cover(gate)
-end
-for _, change in ipairs(changes) do
-  data:extend({ change.projectile })
-  change.unit.attack_parameters = change.attack
-end
+cover.apply(changes)

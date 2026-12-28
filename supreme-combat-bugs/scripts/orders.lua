@@ -1,12 +1,8 @@
 local D = require("scripts.decisions")
+local species = require("scripts.species")
 local orders = {}
 local regroup_ticks = 180
-
-local names = {}
-for _, size in ipairs({ "small", "medium", "big", "behemoth" }) do
-  names[#names + 1] = size .. "-biter"
-  names[#names + 1] = size .. "-spitter"
-end
+local vanilla = species.catalog(false)
 
 function orders.resting(ai, nest)
   if ai.spawner and ai.spawner ~= nest then
@@ -25,6 +21,8 @@ function orders.resting(ai, nest)
   end
   return command.type == defines.command.wander
     and command.radius == 10
+    and command.distraction == defines.distraction.by_enemy
+    and not command.destination
     and not command.ticks_to_wait
     and not command.wander_in_group
 end
@@ -39,17 +37,27 @@ local function available(unit, nest, state)
     and not ai.parent_group
     and not ai.distraction_command
     and orders.resting(ai, nest)
+    and species.unclaimed(unit.unit_number)
 end
 
 function orders.gather(home, state, reserve, raid)
   local nest = home.nest
   local found = {}
+  local units = (state.catalog or vanilla).units
+  if
+    #units == 0
+    or not nest.valid
+    or nest.force.name ~= "enemy"
+    or state.surface and nest.surface ~= state.surface
+  then
+    return found
+  end
   for _, unit in
     ipairs(nest.surface.find_entities_filtered({
       position = nest.position,
       radius = D.home_radius,
       force = nest.force,
-      name = names,
+      name = units,
       limit = 40,
     }))
   do
@@ -72,13 +80,34 @@ function orders.gather(home, state, reserve, raid)
   return found
 end
 
+local function with_hold(job, command)
+  local duration = regroup_ticks + job.id % 23
+  local hold = {
+    type = defines.command.stop,
+    ticks_to_wait = duration,
+    distraction = defines.distraction.none,
+  }
+  job.regroup = duration
+  return {
+    type = defines.command.compound,
+    structure_type = defines.compound_command.return_last,
+    commands = { command, hold },
+  }
+end
+
 function orders.walk(job, point, phase, tick, radius)
-  job.unit.commandable.set_command({
+  local command = {
     type = defines.command.go_to_location,
     destination = point,
     radius = radius,
     distraction = defines.distraction.none,
-  })
+  }
+  job.walk_radius = radius
+  job.regroup = nil
+  if phase == "adjust" then
+    command = with_hold(job, command)
+  end
+  job.unit.commandable.set_command(command)
   job.phase, job.goal, job.target = phase, point, nil
   job.best = D.distance(job.unit.position, point)
   job.progress = tick
@@ -100,6 +129,7 @@ function orders.owns(job)
     or ai.parent_group
     or ai.distraction_command
     or (ai.spawner and ai.spawner ~= job.nest)
+    or not species.unclaimed(job.id)
   then
     return false
   end
@@ -110,39 +140,42 @@ function orders.owns(job)
   if not command then
     return false
   end
-  if job.phase == "chase" then
-    if job.regroup then
-      if
-        command.type ~= defines.command.compound
-        or command.structure_type ~= defines.compound_command.return_last
-      then
-        return false
-      end
-      local steps = command.commands
-      local hold = steps[#steps]
-      if
-        not hold
-        or hold.type ~= defines.command.stop
-        or hold.ticks_to_wait ~= job.regroup
-        or hold.distraction ~= defines.distraction.none
-      then
-        return false
-      end
-      if #steps == 1 then
-        return true, true
-      end
-      if #steps ~= 2 or steps[1].distraction ~= defines.distraction.none then
-        return false
-      end
-      command = steps[1]
+  if (job.phase == "chase" or job.phase == "adjust") and job.regroup then
+    if
+      command.type ~= defines.command.compound
+      or command.structure_type ~= defines.compound_command.return_last
+    then
+      return false
     end
+    local steps = command.commands
+    local hold = steps[#steps]
+    if
+      not hold
+      or hold.type ~= defines.command.stop
+      or hold.ticks_to_wait ~= job.regroup
+      or hold.distraction ~= defines.distraction.none
+    then
+      return false
+    end
+    if #steps == 1 then
+      return true, true
+    end
+    if #steps ~= 2 or steps[1].distraction ~= defines.distraction.none then
+      return false
+    end
+    command = steps[1]
+  end
+  if job.phase == "chase" then
     -- A destroyed target can leave an attack with a nil target until the next AI update.
     return command.type == defines.command.attack
+      and command.distraction == defines.distraction.none
       and (command.target == job.target or (not command.target and not job.target.valid))
   end
   return command.type == defines.command.go_to_location
+    and command.distraction == defines.distraction.none
+    and (not job.walk_radius or command.radius == job.walk_radius)
     and command.destination
-    and D.distance(command.destination, job.goal) < 0.01
+    and D.distance(command.destination, job.goal) < 0.0001
 end
 
 function orders.stop(job)
@@ -161,21 +194,12 @@ function orders.attack(job, target, regroup)
     target = target,
     distraction = defines.distraction.none,
   }
+  job.regroup = nil
   if regroup then
-    regroup = regroup_ticks + job.id % 23
-    local wait = {
-      type = defines.command.stop,
-      ticks_to_wait = regroup,
-      distraction = defines.distraction.none,
-    }
-    attack = {
-      type = defines.command.compound,
-      structure_type = defines.compound_command.return_last,
-      commands = { attack, wait },
-    }
+    attack = with_hold(job, attack)
   end
   job.unit.commandable.set_command(attack)
-  job.phase, job.target, job.regroup = "chase", target, regroup
+  job.phase, job.target = "chase", target
 end
 
 return orders

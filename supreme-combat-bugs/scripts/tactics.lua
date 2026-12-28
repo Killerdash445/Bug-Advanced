@@ -2,6 +2,7 @@ local D = require("scripts.decisions")
 local nav = require("scripts.navigation")
 local orders = require("scripts.orders")
 local S = require("scripts.strategy")
+local combat = require("scripts.combat")
 local tactics = {}
 
 local assembly_time = 180
@@ -95,26 +96,37 @@ function tactics.assemble(state, home, raid, ready, tick)
   return "engage", observer
 end
 
-function tactics.strike(raid, target, site, tick)
+function tactics.strike(state, raid, target, site, tick)
   raid.target, raid.objective = target, site
   raid.health, raid.progress, raid.strike = target.health, tick, nil
+  raid.gaps, raid.repaired_at = nil, nil
   raid.phase = "attack"
   raid.route = nil
   for _, member in ipairs(raid.members) do
-    if not member.joining then
+    if not member.joining and not member.returning then
       member.retries, member.retry_at = nil, nil
+      member.moves, member.shift, member.until_tick = nil, nil, nil
+      member.next_move = member.ranged and tick or tick + 30
+      member.holding = nil
+    end
+  end
+  if state.options.positioning then
+    combat.position(state, raid, tick)
+  end
+  for _, member in ipairs(raid.members) do
+    if not member.joining and not member.returning and not member.shift then
       orders.attack(member, target, raid.coordinated)
     end
   end
 end
 
-function tactics.can_push(raid, options, tick, count, fitness)
-  return options.sieges
+function tactics.can_push(raid, options, tick, count, fitness, gap)
+  local allowed = gap and options.openings or not gap and options.sieges
+  return allowed
     and not raid.legacy
     and not raid.front.inside
     and raid.objective.kind == "wall"
-    and raid.strike
-    and tick - raid.strike <= 120
+    and (gap or raid.strike and tick - raid.strike <= 120)
     and count >= S.min_party
     and count * 3 >= raid.started * 2
     and fitness >= count * 0.7
@@ -122,16 +134,18 @@ function tactics.can_push(raid, options, tick, count, fitness)
     and tick < raid.contact + siege_time
 end
 
-function tactics.push(raid, target, site, tick)
+function tactics.push(state, raid, target, site, tick, gap)
+  raid.front.gap = gap
   raid.front.inside = site.point
   raid.deadline = math.min(raid.deadline, raid.contact + siege_time)
-  tactics.strike(raid, target, site, tick)
+  tactics.strike(state, raid, target, site, tick)
 end
 
 function tactics.wave_size(raid, options, tick, count)
   if
     raid.legacy
     or raid.called
+    or raid.repaired_at
     or not options.reinforcements
     or raid.guns > 0
     or not raid.strike
@@ -171,8 +185,11 @@ function tactics.send(state, home, raid, wave, tick)
 end
 
 function tactics.receive(state, home, raid, tick)
+  combat.position(state, raid, tick)
   for _, member in ipairs(raid.members) do
-    if member.holding then
+    if member.shift then
+      combat.resume(member, raid, state.options, tick)
+    elseif member.holding then
       member.retry_at = member.retry_at or tick + retry_delay
       if tick >= member.retry_at and (member.retries or 0) < 2 then
         member.retry_at = nil
