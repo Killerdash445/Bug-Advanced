@@ -4,17 +4,17 @@
 
 <p align="center">
   <strong>Enemy nests scout your perimeter, choose a weak point and decide when to retreat.</strong><br>
-  0.5.0 · Private preview · Factorio 2.1.25+ in the 2.1 series · <a href="LICENSE">MIT</a>
+  0.6.0 · Private preview · Factorio 2.1.25+ in the 2.1 series · <a href="LICENSE">MIT</a>
 </p>
 
 **Start with intelligence 3 and Standard raid pressure.** For longer breaks between raids,
-try Relaxed pressure. Choose level 4 to allow reinforcements. Find these controls under
-**Settings → Mod settings → Map → Bug Advanced**.
+try Relaxed pressure. To try every new tactic, set intelligence to **5** in
+**Settings → Mod settings → Map → Bug Advanced**. Keep automatic scaling off for a fixed level.
 
 Bug Advanced runs on base Factorio alone. Existing saves use the same mod ID,
 `supreme-combat-bugs`. You can use it without Bug Manager, Bug API or Space Age.
 
-[Levels and settings](#configure-the-preview) · [Raids](#how-raids-work) · [Spitter cover](#how-cover-works) · [Install or remove](#try-the-preview)
+[Levels and settings](#configure-the-preview) · [Raids](#how-raids-work) · [Colony cooperation](#how-nests-cooperate) · [Spitter cover](#how-cover-works) · [Install or remove](#try-the-preview)
 
 ## What the bugs do
 
@@ -54,6 +54,23 @@ suspend these missions. Native expansion, ordinary raids and diplomacy keep thei
 Bugs can see turrets close to them. They cannot inspect ammunition or electricity, so an
 empty turret can still discourage a raid.
 
+## How nests cooperate
+
+**Joint raids start at level 4.** Two nests within 96 tiles can act on the same delivered
+sighting when their approaches are far enough apart and the travel distances are similar.
+They wait for fighters from both sides before striking. Each nest keeps its own defenders.
+Both share one fighter cap, one raid slot and one recovery timer. Survivors return to their
+own nest. An alarm at either nest can recall the whole party.
+
+**A nest under attack can request one guard.** A neighbouring nest can send an idle patrol
+defender if it can spare one. The guard walks over, briefly pursues a nearby player or vehicle
+and returns home. It uses a scout and patrol slot. Switching off patrols or assistance recalls it.
+
+**At level 5, experience affects future decisions.** A successful breach can attract another
+scout. Repeated losses make the same approach less appealing. A nest remembers the direction
+of a lost scout without learning what killed it. Recent outcomes can reach one nearby nest at
+reduced weight. Old results fade, and another raid still needs a fresh report.
+
 ## Configure the preview
 
 **Intelligence** changes how the enemy chooses and approaches targets. Higher levels build
@@ -65,8 +82,23 @@ on lower ones. You can change the number while playing.
 | 1 | Check nearby weak points, avoid unsafe fights and retreat. Scout and patrol destinations are limited to 32 tiles from home. |
 | 2 | Use full scouting distances, patrol circuits, short pursuits and local detours. Give less weight to older sightings. |
 | **3** | **Default.** Compare defences, coordinate attacks, flank and exploit breaches. |
-| 4 | Compare multiple reports, share sightings with a nearby nest and send reinforcements. |
-| 5 | Give less weight to approaches where a recent raid failed. |
+| 4 | Share sightings, mount joint raids, send reinforcements and assist neighbouring nests. |
+| 5 | Adapt scouting routes and target choices to earlier successes and losses. |
+
+### Colony settings
+
+| Map setting | Default | What it controls |
+| --- | --- | --- |
+| Share regional intelligence | On | From level 4, relay sightings and enable joint raids when both coordination and flanking are on. |
+| Assist nearby nests | On | From level 4, respond to a nearby alarm if patrols are enabled. |
+| Adapt to raid outcomes | On | At level 5, use previous results when choosing approaches. Turning this off clears learned outcomes. |
+| Outcome memory | 10 min | Keep up to eight raid results per nest for 1–30 game minutes. Scout reports still last three minutes. |
+| Scale intelligence with evolution | Off | Read enemy evolution on Nauvis every ten game seconds. Manual level 0 always stops management. |
+| Automatic minimum / maximum level | 1 / 5 | Limit automatic levels. If the minimum exceeds the maximum, the maximum wins. |
+
+With scaling on, intelligence rises from 1 to 5 as evolution reaches **20%, 40%, 60% and 80%**.
+Scaling leaves evolution, raid pressure, health and damage unchanged. Set a fixed level by
+turning scaling off.
 
 ### Raid tactics
 
@@ -143,10 +175,13 @@ Keep vulnerable equipment back from the front line.
 
 ## Try the preview
 
-1. Back up your save. Put `supreme-combat-bugs_0.5.0.zip` in the Factorio mods folder.
+1. Back up your save. Put `supreme-combat-bugs_0.6.0.zip` in the Factorio mods folder.
 2. Open **Settings → Mod settings → Startup → Bug Advanced**.
 3. Leave **Walls block spitter shots** enabled and restart. In multiplayer, use the same
    build and startup settings on the server and clients.
+
+**Upgrading from 0.5.0** keeps your level, active assignments and recovery timers. The new
+settings apply to eligible nests. Automatic scaling starts off.
 
 **Upgrading from 0.4.0** keeps your level, reports and recovery timers. Parties already
 in the field finish without adding a siege target or calling reinforcements.

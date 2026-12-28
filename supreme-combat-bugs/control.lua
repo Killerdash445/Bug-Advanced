@@ -44,6 +44,9 @@ local function refresh(state, surface, tick)
   local old = state.options
   local current = options(surface)
   state.options = current
+  if not current.assistance then
+    state.distress = nil
+  end
   state.check_level = tick + 600
   if
     old
@@ -169,6 +172,14 @@ local function notice(nest, alarm)
   if home and alarm then
     home.alarm = game.tick + 1800
     home.patrol_next = true
+    if
+      state.options.assistance
+      and not state.distress
+      and not home.guard
+      and game.tick >= (home.request_after or 0)
+    then
+      state.distress = home.id
+    end
   end
 end
 
@@ -216,8 +227,17 @@ local function inspect_home(state, surface, tick)
   if state.options.sharing then
     intel.share(state, home, tick)
   end
-  if state.options.assistance and tick < home.alarm then
-    missions.assist(state, home, tick)
+  if state.options.assistance then
+    local defended = state.homes[state.distress] or home
+    state.distress = nil
+    if
+      tick < defended.alarm
+      and defended.nest.valid
+      and defended.nest.surface == surface
+      and defended.nest.force.name == "enemy"
+    then
+      missions.assist(state, defended, tick)
+    end
   end
   if home.active or home.raid or tick < home.due then
     return
@@ -244,6 +264,7 @@ local function pause(state, tick)
   for i = #state.jobs, 1, -1 do
     missions.release(state, i, tick)
   end
+  state.distress = nil
   state.homes, state.order, state.alerts = {}, {}, {}
   state.chunks, state.discovered, state.paused = nil, false, true
 end

@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-12-28
+  Features:
+    - At level 4, neighbouring nests can approach one reported target from two directions.
+    - Let an attacked nest request a spare patrol defender from a nearby colony.
+    - At level 5, revisit successful breaches and avoid costly approaches or repeated scout losses.
+    - Set outcome memory to 1-30 game minutes. Detailed scouting reports still expire after three.
+    - Optionally scale intelligence with enemy evolution on Nauvis and set minimum and maximum levels.
+  Changes:
+    - Joint raids share one party limit, one raid slot and one cooldown. Each nest keeps its garrison.
+    - Disable regional sharing, defensive assistance or adaptive behaviour separately in Map settings.
+    - Preserve active trips and recovery timers on upgrade. Automatic scaling starts off.
+    - Manual level 0 always releases managed bugs. Scaling never changes evolution or combat stats.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-12-28
   Features:
