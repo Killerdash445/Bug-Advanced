@@ -95,7 +95,7 @@ local function with_hold(job, command)
   }
 end
 
-function orders.walk(job, point, phase, tick, radius)
+function orders.walk(job, point, phase, tick, radius, hold)
   local command = {
     type = defines.command.go_to_location,
     destination = point,
@@ -104,7 +104,7 @@ function orders.walk(job, point, phase, tick, radius)
   }
   job.walk_radius = radius
   job.regroup = nil
-  if phase == "adjust" then
+  if phase == "adjust" or hold then
     command = with_hold(job, command)
   end
   job.unit.commandable.set_command(command)
@@ -140,7 +140,7 @@ function orders.owns(job)
   if not command then
     return false
   end
-  if (job.phase == "chase" or job.phase == "adjust") and job.regroup then
+  if job.regroup then
     if
       command.type ~= defines.command.compound
       or command.structure_type ~= defines.compound_command.return_last

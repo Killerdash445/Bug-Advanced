@@ -1,5 +1,3 @@
-local species = require("scripts.species")
-
 local hardened = {
   ["unit-health"] = 150,
   ["unit-speed"] = 120,
@@ -18,13 +16,13 @@ local function factor(key)
 end
 
 local function health(entity, scale)
-  if entity and entity.max_health and scale ~= 1 then
+  if entity.max_health and entity.max_health > 0 and scale ~= 1 then
     entity.max_health = math.max(1, math.floor(entity.max_health * scale + 0.5))
   end
 end
 
 local function ranged(entity, reach, rate)
-  if not entity or (reach == 1 and rate == 1) then
+  if reach == 1 and rate == 1 then
     return
   end
   local attack = entity.attack_parameters
@@ -48,38 +46,24 @@ local function ranged(entity, reach, rate)
   entity.attack_parameters = attack
 end
 
-return function(include_mods)
+return function(roster)
   if settings.startup["scb-combat-profile"].value == "unchanged" then
     return
   end
-  local roster = species.catalog(include_mods, mods)
-  for _, name in ipairs(roster.nests) do
-    health(data.raw["unit-spawner"][name], factor("nest-health"))
-  end
-  for _, name in ipairs(roster.units) do
-    local unit = data.raw.unit[name]
-    if unit then
+  for _, entry in ipairs(roster) do
+    local unit, role = entry.unit, entry.role
+    if role == "nest" then
+      health(unit, factor("nest-health"))
+    elseif role == "worm" then
+      health(unit, factor("worm-health"))
+      ranged(unit, factor("worm-range"), 1)
+    else
       health(unit, factor("unit-health"))
       if unit.movement_speed then
         unit.movement_speed = unit.movement_speed * factor("unit-speed")
       end
-      if name:match("%-spitter$") then
+      if role == "spitter" then
         ranged(unit, factor("spitter-range"), factor("spitter-rate"))
-      end
-    end
-  end
-  for _, size in ipairs(species.sizes) do
-    local function worm(prefix)
-      local turret = data.raw.turret[prefix .. "-worm-turret"]
-      health(turret, factor("worm-health"))
-      ranged(turret, factor("worm-range"), 1)
-    end
-    worm(size)
-    if include_mods then
-      for _, family in ipairs(species.families) do
-        if mods[family.mod] then
-          worm(size .. "-" .. family.kind)
-        end
       end
     end
   end

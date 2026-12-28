@@ -2,7 +2,7 @@ local D = require("scripts.decisions")
 local orders = require("scripts.orders")
 local combat = {}
 
-local cover
+local cover, firing_cover, firing_forces
 
 local function barriers()
   if cover then
@@ -26,6 +26,41 @@ local function barriers()
     cover[#cover + 1] = shield.name
   end
   return cover
+end
+
+local function sight_lines()
+  if firing_cover then
+    return firing_cover, firing_forces
+  end
+  local types = {}
+  local nature = settings.startup["scb-natural-cover"].value
+  if nature then
+    types[#types + 1] = { filter = "type", type = "tree" }
+    types[#types + 1] = { filter = "type", type = "simple-entity" }
+  end
+  if settings.startup["scb-extended-weapons"].value then
+    for _, id in ipairs({ "ammo-turret", "electric-turret", "fluid-turret", "artillery-turret" }) do
+      types[#types + 1] = { filter = "type", type = id }
+    end
+  end
+  firing_cover, firing_forces = barriers(), "player"
+  if #types > 0 then
+    local names = {}
+    for _, name in ipairs(firing_cover) do
+      names[#names + 1] = name
+    end
+    for name, entity in pairs(prototypes.get_entity_filtered(types)) do
+      local layers = entity.collision_mask.layers
+      if layers.scb_natural_cover or layers.projectile then
+        names[#names + 1] = name
+      end
+    end
+    firing_cover = names
+    if nature then
+      firing_forces = { "player", "neutral" }
+    end
+  end
+  return firing_cover, firing_forces
 end
 
 local cover_limit = 20
@@ -89,11 +124,15 @@ end
 
 local function sidestep(raid, member, origin, goal, distance)
   local surface = member.surface
+  local names, forces = barriers(), "player"
+  if member.ranged then
+    names, forces = sight_lines()
+  end
   local walls = surface.find_entities_filtered({
-    name = barriers(),
+    name = names,
     position = origin,
     radius = D.sight,
-    force = "player",
+    force = forces,
     limit = cover_limit,
   })
   if #walls >= cover_limit then

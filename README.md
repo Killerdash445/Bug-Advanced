@@ -4,14 +4,14 @@
 
 <p align="center">
   <strong>Enemy nests scout your perimeter, choose a weak point and decide when to retreat.</strong><br>
-  <strong>1.1.0 preview</strong> · Factorio 2.1.25+ in the 2.1 series · Requires only base Factorio · <a href="LICENSE">MIT</a>
+  <strong>1.2.0 preview</strong> · Factorio 2.1.25+ in the 2.1 series · Requires only base Factorio · <a href="LICENSE">MIT</a>
 </p>
 
 [Quick start](#quick-start) · [Intelligence](#intelligence-and-settings) · [Raids](#how-raids-work) · [Wall cover](#how-cover-works) · [Combat settings](#combat-settings) · [Compatibility](#compatibility) · [Upgrades and removal](#upgrades-and-removal)
 
 ## Quick start
 
-1. Back up your save. For this preview, place `supreme-combat-bugs_1.1.0.zip` in your
+1. Back up your save. For this preview, place `supreme-combat-bugs_1.2.0.zip` in your
    mods folder. Leave the ZIP intact.
 2. Start with **Intelligence 3** and **Standard** raid pressure. Open
    **Settings → Mod settings → Map → Bug Advanced** to adjust them during play.
@@ -20,6 +20,7 @@
 
 | If you want to… | Change this |
 | --- | --- |
+| Get smarter raids at normal strength | Set intelligence to **4**, turn on **Raids · Plan breaches and adapt** and keep combat stats **Unchanged**. |
 | See more coordinated attacks and reinforcements | Set intelligence to **4**. Keep automatic scaling off for a fixed level. |
 | Let nests learn from recent losses | Set intelligence to **5** and leave **Learn from outcomes** enabled. |
 | Keep the tactics and space out raids | Select **Relaxed** raid pressure. |
@@ -81,8 +82,21 @@ bugs releases affected missions. A renamed surface must match the list to stay a
 4. **Use the opening.** After breaking a wall or gate, a healthy party can strike one
    exposed building within nine tiles behind the breach. It needs a clear approach and
    no visible turrets. This follow-up ends within 20 game seconds of first contact.
-5. **Return home.** Survivors can reuse a bend they walked on the way out. The nest and
-   areas within 64 tiles of the planned target, breach and follow-up enter recovery.
+5. **Return home.** Survivors can retrace a bend on the way back. They wait briefly at
+   each waypoint so the nest can register their return before they resume wandering.
+   The nest and areas within 64 tiles of the planned target, breach and follow-up enter recovery.
+
+**New in 1.2 · Plan breaches and adapt** is optional under **Map → Bug Advanced**.
+At level 3, nests prefer healthy fighters and mix melee and ranged bugs when available.
+With **Prioritise infrastructure** on, a scout who sees a radar or roboport behind
+one thin wall gives the nest a reason to choose that wall over another weak section.
+
+At levels 4 and 5 a single nest can switch targets once. If the target vanishes before
+contact, the party checks nearby walls and buildings. If you keep repairing a wall,
+it can switch to one with at least 25% less health. The repair response also needs
+**Leave stalled fights early**. A local sighting, no visible turrets, no casualties
+and a target within six tiles are required. A new target never resets the time limit.
+Late reinforcements head home while the rest of the party can keep fighting.
 
 **How to counter a raid** — Intercept scouts, repair weak sections and cover likely openings.
 Bugs can see turrets close to them. They cannot inspect ammunition or electricity, so an
@@ -135,7 +149,8 @@ organised by Bug Advanced. The game still controls ordinary attack groups.
 
 **Repairs can turn a raid around.** If a wall started the fight at 200 health and fell
 to 80, repair it to 110. Keep it there or higher for at least 1.5 game seconds and
-the party withdraws on its next check. The threshold is 15% of the target’s starting
+the party normally withdraws on its next check. With planning enabled, it can
+try a weaker section first. The threshold is 15% of the target’s starting
 health above its lowest point in that fight. At levels 4 and 5, these repairs also
 hold back reinforcements if enabled.
 
@@ -161,7 +176,7 @@ turning scaling off.
 
 ### Raid tactics
 
-All five switches start on. Each takes effect at its listed intelligence level or higher.
+The original five switches start on. Turn on planning separately.
 
 | Map setting | Level | What it allows |
 | --- | ---: | --- |
@@ -170,6 +185,7 @@ All five switches start on. Each takes effect at its listed intelligence level o
 | Flank defences | 3 | Approach from the less guarded side. Smaller parties take one route. |
 | Exploit own breaches | 3 | Attack one building behind a fresh opening before withdrawing. |
 | Send reinforcements | 4 | Send up to two spare fighters from the same nest in one wave. |
+| Plan breaches and adapt | 3 | **Off by default.** Mix fighters and weigh what lies beyond a wall. From level 4, allow one local change of target. |
 
 **The raid limit includes everyone sent.** On Standard, a party that sends three fighters
 can send at most one more, even if a fighter dies. Reinforcements walk from home and
@@ -229,7 +245,7 @@ Each applies to all forces and surfaces for the four supported vanilla sizes. Re
 | --- | --- |
 | A covered attack hits a hostile stone wall or closed gate | Acid hits the wall and forms a pool at the impact point. |
 | A gate opens or the wall breaks before the shot reaches it | The opening lets the shot through. |
-| A spitter or worm fires over its own or an allied wall | The shot passes through friendly cover. |
+| A spitter or worm fires over its own or an allied wall | Same-team shots pass through. With natural cover on, a different allied team can intercept the shot. |
 | A target moves away after launch | Acid lands at the original aim point. |
 
 **Leave room behind walls.** Splashes and secondary explosions can reach past the point
@@ -249,8 +265,13 @@ then choose the extra walls and creatures in your pack. Restart Factorio after m
 The **Map** option for modded bugs controls which nests can scout and raid. The **Startup**
 option controls combat even for units outside managed raids. Both are off by default.
 Supported modded shots aim at the ground and keep the original impact effects. Secondary
-streams, splash and clouds still follow their own rules. Custom bosses and unusual attacks
-are outside the conversion list.
+streams, splash and clouds still follow their own rules.
+
+Enable **Additional species and bosses** alongside **Include supported modded bugs**
+to extend combat changes to compatible variants such as Cold, Toxic and Explosive
+Mothers and Leviathans. Bosses stay outside the scouting and raid recruitment pool.
+**Spitters can fire up close** removes the preferred minimum distance for converted
+attacks. Weapon limits still apply.
 
 ## Combat settings
 
@@ -259,13 +280,18 @@ All new switches start off. Intelligence and raid pressure still have their own 
 
 | Setting | What changes |
 | --- | --- |
-| **Walls block rockets** | Standard and explosive rockets collide with hostile cover. Friendly cover lets them through. Blast damage can still reach nearby allies. |
+| **Walls block rockets** | Standard and explosive rockets collide with hostile cover. Same-team cover lets them through. Blast damage can still reach nearby allies. |
 | **Shotguns ignore friendly targets** | Standard and piercing pellets pass through friendly targets on their way to an enemy. |
-| **Acid pools** | Separately allow lingering damage to defences, factory buildings and flying robots. These switches leave the initial impact alone. |
+| **Extended projectile rules** | Adds compatible rounds, shells, bombs, bullets and pellets. Turrets, nests and units can intercept supported shots. Modded rockets also need rocket cover. |
+| **Trees and rocks intercept shots** | Natural obstacles stop compatible shots. A different allied team can also intercept them. Protected shotgun pellets still ignore friendly targets. |
+| **Hit airborne targets** | Allows eligible shots to hit flying units, robots, aircraft and jetpack characters. |
+| **Acid pools** | Choose defences, factory buildings, ground rails and circuits, robots, or other airborne targets independently. The nature option splashes trees once when the pool forms and damages rocks while it lasts. |
+| **Walk through trees / Walk over pipes** | Choose either obstacle for characters and units. Ground vehicles still collide with standard trees and pipes. |
+| **Terrain and spider legs** | Adds placement restrictions for ordinary water, landfill, trees, resources and solid spider legs. Custom fluids such as Maraxsis saline water keep their own item rules. Test on a copy before changing an established world. |
 
-Defences include walls, gates and player turrets. Factory targets include production
-machines, belts, storage, inserters, pipes, roboports, radar and power equipment.
-Rails, trains and individual custom weapons keep their own rules.
+Artillery, nuclear weapons, scripted payloads and projectiles with their own collision
+or force rules are deliberately excluded from automatic conversion. A mod can opt out
+individual prototypes with `scb_ignore` or `cmo_ignore`.
 
 ### Combat stats
 
@@ -277,10 +303,14 @@ Rails, trains and individual custom weapons keep their own rules.
 
 **Switching from Combat Mechanics Overhaul?** Back up the save and test a copy first.
 Remove the other mod from the copy, then select the Startup options you want.
-For tougher enemies with protected walls, try **Hardened** with both spitter and worm cover.
-Existing settings from another mod are never imported automatically. Compare the result
-before changing your server. Player movement, tree collisions and unrelated projectile
-rules may change when you remove another combat mod.
+For a similar starting point, enable both acid cover options, **Walls block rockets**,
+**Shotguns ignore friendly targets**, **Extended projectile rules**, **Hit airborne targets**
+and **Spitters can fire up close**. Choose **Hardened** for tougher enemies. Add the two
+walking options and terrain rules if desired. Select modded cover and species to suit
+your pack. Leave the pool options off unless you want extra acid damage.
+
+This setup approximates the other mod's defaults. Settings are never imported from another
+mod. Check allied walls, movement and important weapons before switching your server.
 
 ## Upgrades and removal
 
@@ -288,7 +318,7 @@ rules may change when you remove another combat mod.
 Upgrade in place. Removing the old version and saving without it first discards the mod’s
 saved state. Extra surfaces, modded species and evolution scaling are opt-in.
 
-**Upgrading from 1.0.0** — Your existing cover choices and AI settings carry over.
+**Upgrading from 1.0.0 or 1.1.0** — Your existing cover choices and AI settings carry over.
 The new combat settings are optional. Keep **Unchanged** to leave existing stats alone.
 
 **Coming from a 0.x preview** — Bug Advanced reads the earlier save formats directly.
@@ -306,10 +336,10 @@ losses that already happened remain.
 Bug Advanced works independently of Bug API, Bug Manager and Space Age.
 
 - When Combat Mechanics Overhaul is installed, it controls combat stats, pools, rockets
-  and shotguns. Bug Advanced defers separately to each enabled spitter or worm cover rule.
+  and shotguns. The new terrain and collision options stay inactive. Bug Advanced defers separately to each enabled spitter or worm cover rule.
   Extra cover only applies to projectiles handled by Bug Advanced.
 - Other mods can change attacks and collision rules. Bug Advanced checks each supported
-  attack separately and skips incompatible replacements. Shield Projector and all
+  attack separately and skips incompatible replacements. Jetpack, Shield Projector and all
   supported creature mods are optional.
 - Factorio handles movement and projectile collisions. Scouting uses a bounded schedule,
   tracks up to 192 nests across all selected surfaces and runs one mission per nest. The mod checks one party every

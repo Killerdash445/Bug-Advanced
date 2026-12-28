@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2026-12-28
+  Features:
+    - Optional raid planning balances melee and ranged fighters and favours breaches near useful infrastructure.
+    - Experienced parties can change target once after demolition or sustained repairs, within the original raid limits.
+    - Added optional projectile, airborne, natural cover, terrain, pipe and tree rules.
+    - Extended opt-in combat support to compatible bosses, modded weapons and projectiles.
+    - Spitters consider natural cover and turrets when the corresponding collision rules are enabled.
+    - With raid planning on, late reinforcements return home without ending the whole raid.
+  Bugfixes:
+    - Returning raiders now wait briefly at waypoints so busy nests can recognise their arrival before they resume wandering.
+  Compatibility:
+    - Separated flying robots from jetpack users and aircraft for acid pool damage.
+    - Terrain rules leave custom fluids such as Maraxsis saline water alone.
+    - New switches start off. Combat Mechanics Overhaul retains control when installed.
+    - Jetpack is optional. Only base Factorio 2.1.25 or later in the 2.1 series is required.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.0
 Date: 2026-12-28
   Features:

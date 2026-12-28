@@ -6,6 +6,7 @@ local nav = require("scripts.navigation")
 local tactics = require("scripts.tactics")
 local memory = require("scripts.memory")
 local combat = require("scripts.combat")
+local planning = require("scripts.planning")
 local raids = {}
 
 local function power(unit, fitness)
@@ -17,6 +18,9 @@ local function recruit(home, state, reserve, cap, minimum)
   local limit = math.min(#available - reserve, cap)
   if limit < minimum then
     return
+  end
+  if state.options.planning then
+    available = planning.rank(available)
   end
   local members, strength = {}, 0
   for _, unit in ipairs(available) do
@@ -346,7 +350,32 @@ local function headcount(state, raid, tick)
   return lead, strength, nearest, power_sum, ready, count
 end
 
-local function engage(state, raid, lead, strength, tick)
+local function redirect(state, raid, lead, report, entities, power_sum, tick, repaired)
+  local index = S.redirect(
+    raid,
+    report,
+    lead.unit.position,
+    state.options,
+    power_sum,
+    tick,
+    state.fronts,
+    repaired
+  )
+  if not index then
+    return false
+  end
+  local site = report.sites[index]
+  raid.redirected, raid.front.diversion = true, site.point
+  raid.contact = raid.contact or tick
+  raid.deadline = math.min(raid.deadline, raid.contact + 1200)
+  tactics.strike(state, raid, entities[index], site, tick)
+  if state.options.openings then
+    combat.watch(raid, report, entities, tick)
+  end
+  return true
+end
+
+local function engage(state, raid, lead, power_sum, tick, count, strength)
   local report, _, entities = intel.observe(lead.unit, tick, state.options.targeting)
   if not report or not report.sites then
     return false
@@ -357,14 +386,16 @@ local function engage(state, raid, lead, strength, tick)
     report,
     position,
     state.options.level,
-    strength,
+    power_sum,
     tick,
     state.fronts,
     raid.front,
-    state.options.targeting
+    state.options.targeting,
+    state.options.planning
   )
   if not index then
-    return false
+    return planning.redirect(raid, state.options, tick, count, strength)
+      and redirect(state, raid, lead, report, entities, power_sum, tick)
   end
   raid.contact = tick
   raid.front.breach = report.sites[index].point
@@ -400,7 +431,7 @@ local function review(raid, lead, strength, range, tick, count, options)
     then
       raid.repaired_at = raid.repaired_at or tick
       if tick - raid.repaired_at >= 90 then
-        return false
+        return false, true
       end
     else
       raid.repaired_at = nil
@@ -508,11 +539,23 @@ local function advance(state, raid, surface, tick)
   if keep and raid.target and not raid.target.valid then
     raid.complete = true
     keep = range <= D.sight ^ 2 and exploit(state, raid, lead, strength, count, power_sum, tick)
-  elseif keep and review(raid, lead, strength, range, tick, count, options) then
-    if raid.phase == "advance" then
+  elseif keep then
+    local press, repaired = review(raid, lead, strength, range, tick, count, options)
+    if not press then
+      keep = false
+      if
+        repaired
+        and raid.objective.kind == "wall"
+        and planning.redirect(raid, options, tick, count, strength)
+      then
+        local report, _, entities = intel.observe(lead.unit, tick, options.targeting)
+        keep = redirect(state, raid, lead, report, entities, power_sum, tick, raid.target.health)
+      end
+    elseif raid.phase == "advance" then
       local decision, observer = tactics.assemble(state, home, raid, ready, tick)
       keep = decision == "wait"
-        or decision == "engage" and engage(state, raid, observer or lead, power_sum, tick)
+        or decision == "engage"
+          and engage(state, raid, observer or lead, power_sum, tick, count, strength)
     else
       local gap = options.openings and combat.opening(raid, lead, tick)
       keep = gap and exploit(state, raid, lead, strength, count, power_sum, tick, gap)

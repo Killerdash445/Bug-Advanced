@@ -1,5 +1,6 @@
 local D = require("scripts.decisions")
 local memory = require("scripts.memory")
+local planning = require("scripts.planning")
 local S = {
   front_radius = 64,
   history_limit = 64,
@@ -38,6 +39,9 @@ local function history(fronts, site, seen, tick, level, current)
     local distance = D.distance(site.point, front.point)
     if front.breach then
       distance = math.min(distance, D.distance(site.point, front.breach))
+    end
+    if front.diversion then
+      distance = math.min(distance, D.distance(site.point, front.diversion))
     end
     if front.gap then
       distance = math.min(distance, D.distance(site.point, front.gap))
@@ -93,7 +97,7 @@ local priorities = {
   ["solar-panel"] = 12,
 }
 
-local function rating(site, report, origin, level, strength, tick, targeting)
+local function rating(site, report, origin, level, strength, tick, targeting, plan)
   if not site.health or site.health <= 0 then
     return
   end
@@ -115,6 +119,9 @@ local function rating(site, report, origin, level, strength, tick, targeting)
   score = score + (1 - site.integrity) * 12
   if level >= 3 then
     score = score + (1 - site.integrity) * 10 - layers * 20
+  end
+  if plan and targeting and site.kind == "wall" and layers == 0 and guns == 0 then
+    score = score + planning.breach(site, report, origin, priorities)
   end
   if targeting and site.kind == "turret" then
     score = score + 22
@@ -213,8 +220,16 @@ local function compare(plan, report, site, best)
   if not risk then
     return best
   end
-  local score =
-    rating(site, report, plan.origin, plan.level, plan.strength, plan.tick, plan.targeting)
+  local score = rating(
+    site,
+    report,
+    plan.origin,
+    plan.level,
+    plan.strength,
+    plan.tick,
+    plan.targeting,
+    plan.options.planning
+  )
   if score and plan.options.adaptive then
     local adjustment = memory.bias(plan.home, plan.options, site.point, plan.tick)
     if adjustment > 0 and site.kind == "wall" and site.integrity >= 0.9 then
@@ -271,10 +286,21 @@ function S.plan(home, fronts, options, tick, strength)
   return best
 end
 
-function S.contact(objective, report, point, level, strength, tick, fronts, current, targeting)
+function S.contact(
+  objective,
+  report,
+  point,
+  level,
+  strength,
+  tick,
+  fronts,
+  current,
+  targeting,
+  plan
+)
   local planned, alternative
   for i, site in ipairs(report.sites) do
-    local score = rating(site, report, point, level, strength, tick, targeting)
+    local score = rating(site, report, point, level, strength, tick, targeting, plan)
     local distance = D.distance(site.point, objective.point)
     if distance < 0.01 and site.kind == objective.kind then
       planned = { index = i, score = score or 0 }
@@ -293,6 +319,37 @@ function S.contact(objective, report, point, level, strength, tick, fronts, curr
   if planned.score >= 12 then
     return planned.index
   end
+end
+
+function S.redirect(raid, report, point, options, strength, tick, fronts, repaired)
+  if not report or not report.observer or not report.sites then
+    return
+  end
+  local best
+  for i, site in ipairs(report.sites) do
+    if site.kind == "turret" then
+      return
+    end
+    if not repaired and D.distance(site.point, raid.objective.point) < 0.01 then
+      return
+    end
+    if planning.alternative(site, raid.objective, point, repaired) then
+      local approach = repaired and planning.approach(raid.members, site, point) or point
+      local score = rating(site, report, approach, options.level, strength, tick, true, true)
+      if not score and approach ~= point then
+        score = rating(site, report, point, options.level, strength, tick, true, true)
+      end
+      if
+        score
+        and score >= 24
+        and stronger(best, site, score)
+        and history(fronts, site, tick, tick, options.level, raid.front)
+      then
+        best = { point = site.point, score = score, index = i }
+      end
+    end
+  end
+  return best and best.index
 end
 
 function S.inside(raid, report, position, options, strength, tick, fronts, gap)

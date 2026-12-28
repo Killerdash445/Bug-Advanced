@@ -115,7 +115,7 @@ local function walk(job, turn, tick)
   path.sample = job.unit.position
   path.inspected = path.sample
   path.check = tick + 90
-  orders.walk(job, turn or path.finish, job.phase, tick, turn and 2 or path.radius)
+  orders.walk(job, turn or path.finish, job.phase, tick, turn and 2 or path.radius, path.hold)
 end
 
 local function record(job, point)
@@ -155,6 +155,9 @@ end
 function nav.start(state, job, home, finish, phase, tick, radius, party)
   job.phase = phase
   job.path = { finish = finish, radius = radius, attempts = 0, turns = 0 }
+  if party and phase == "home" then
+    job.path.hold = true
+  end
   local turn
   if state.options and state.options.navigation then
     if phase == "home" then

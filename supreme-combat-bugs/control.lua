@@ -27,6 +27,7 @@ local function options(surface)
     reserve = s["scb-defenders"].value,
     cap = s["scb-active-limit"].value,
     raids = s["scb-raids"].value,
+    planning = level >= 3 and s["scb-raid-planning"].value,
     level = level,
     positioning = level >= 2 and s["scb-spitter-positioning"].value,
     spacing = level >= 2 and s["scb-melee-spacing"].value,

@@ -144,6 +144,7 @@ end
 function tactics.wave_size(raid, options, tick, count)
   if
     raid.legacy
+    or raid.redirected
     or raid.called
     or raid.repaired_at
     or not options.reinforcements
@@ -189,7 +190,7 @@ function tactics.receive(state, home, raid, tick)
   for _, member in ipairs(raid.members) do
     if member.shift then
       combat.resume(member, raid, state.options, tick)
-    elseif member.holding then
+    elseif member.holding and not member.returning and not member.joining then
       member.retry_at = member.retry_at or tick + retry_delay
       if tick >= member.retry_at and (member.retries or 0) < 2 then
         member.retry_at = nil
@@ -197,15 +198,17 @@ function tactics.receive(state, home, raid, tick)
         orders.attack(member, raid.target, raid.coordinated)
       end
     elseif member.joining then
-      if not state.options.reinforcements or tick >= member.joining then
-        return false
-      end
-      if D.distance(member.unit.position, raid.objective.point) <= D.sight ^ 2 then
+      local late = not state.options.reinforcements or tick >= member.joining
+      if not late and D.distance(member.unit.position, raid.objective.point) <= D.sight ^ 2 then
         member.joining = nil
         raid.started = raid.started + 1
         orders.attack(member, raid.target, raid.coordinated)
-      elseif not nav.step(state, member, home, tick, raid) then
-        return false
+      elseif late or not nav.step(state, member, home, tick, raid) then
+        if not state.options.planning then
+          return false
+        end
+        member.joining, member.returning = nil, tick + D.return_time
+        nav.start(state, member, home, member.nest.position, "home", tick, 5, raid)
       end
     end
   end

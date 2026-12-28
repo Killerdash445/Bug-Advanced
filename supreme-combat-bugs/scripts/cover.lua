@@ -1,4 +1,6 @@
 local masks = require("collision-mask-util")
+local ammo = require("scripts.ammunition")
+local arsenal = require("scripts.arsenal")
 local layer = "scb_spitter_cover"
 local cover = {}
 
@@ -17,49 +19,38 @@ local function barriers()
   local modded = settings.startup["scb-modded-walls"].value
   for _, kind in ipairs({ "wall", "gate" }) do
     for name, entity in pairs(data.raw[kind] or {}) do
-      if (name == "stone-wall" or name == "gate" or modded) and solid(entity) then
+      if
+        (name == "stone-wall" or name == "gate" or modded)
+        and not arsenal.ignored(entity)
+        and solid(entity)
+      then
         result[#result + 1] = entity
       end
     end
   end
   if mods["shield-projector"] and settings.startup["scb-shield-cover"].value then
     local barrier = data.raw.car and data.raw.car["shield-projector-barrier"]
-    if barrier then
+    if barrier and not arsenal.ignored(barrier) then
       result[#result + 1] = barrier
     end
   end
   return result
 end
 
-local function rockets()
-  local result = {}
-  if not mods["combat-mechanics-overhaul"] and settings.startup["scb-rocket-cover"].value then
-    for _, name in ipairs({ "rocket", "explosive-rocket" }) do
-      local shot = data.raw.projectile[name]
-      if
-        shot
-        and not shot.hit_collision_mask
-        and not shot.force_condition
-        and not shot.collision_box
-      then
-        result[#result + 1] = shot
-      end
-    end
-  end
-  return result
-end
-
-function cover.block(shot)
-  shot.force_condition = "enemy"
+local function block(shot)
+  shot.force_condition = ammo.hostile()
   shot.hit_collision_mask = { layers = { [layer] = true } }
+  ammo.layers(shot)
   shot.hit_at_collision_position = true
   -- Bridge the 0.42 tile gap between adjacent stone wall collision boxes.
-  shot.collision_box = { { -0.22, -0.22 }, { 0.22, 0.22 } }
+  shot.collision_box = shot.collision_box or { { -0.22, -0.22 }, { 0.22, 0.22 } }
 end
 
 function cover.apply(changes)
-  local missiles = rockets()
-  if #changes == 0 and #missiles == 0 then
+  local rocket = not mods["combat-mechanics-overhaul"]
+    and settings.startup["scb-rocket-cover"].value
+  if #changes == 0 and not rocket and not ammo.extended then
+    ammo.apply()
     return
   end
   local targets = barriers()
@@ -71,27 +62,16 @@ function cover.apply(changes)
   for _, entity in ipairs(targets) do
     local mask = table.deepcopy(masks.get_mask(entity))
     mask.layers[layer] = true
+    if ammo.extended then
+      mask.layers.projectile = true
+    end
     entity.collision_mask = mask
   end
-  for _, shot in ipairs(missiles) do
-    cover.block(shot)
-  end
+  ammo.apply(layer)
   for _, change in ipairs(changes) do
-    cover.block(change.projectile)
+    block(change.projectile)
     data:extend({ change.projectile })
     change.unit.attack_parameters = change.attack
-  end
-end
-
-function cover.shotguns()
-  if not settings.startup["scb-safe-shotguns"].value then
-    return
-  end
-  for _, name in ipairs({ "shotgun-pellet", "piercing-shotgun-pellet" }) do
-    local pellet = data.raw.projectile[name]
-    if pellet and not pellet.force_condition and not pellet.hit_collision_mask then
-      pellet.force_condition = "enemy"
-    end
   end
 end
 
