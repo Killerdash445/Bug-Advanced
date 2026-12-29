@@ -3,6 +3,7 @@ local intel = require("scripts.intelligence")
 local orders = require("scripts.orders")
 local nav = require("scripts.navigation")
 local memory = require("scripts.memory")
+local requests = require("scripts.requests")
 local missions = {}
 
 local function recruit(home, state, reserve)
@@ -30,15 +31,36 @@ local function visit(state, job, home, point, tick)
   return true
 end
 
-function missions.dispatch(state, home, tick, options)
-  local patrol = options.patrol and (home.patrol_next or not options.scout)
+function missions.range(options, patrol)
   local radius = patrol and options.radius or options.distance
-  if options.level == 1 then
-    radius = math.min(radius, 32)
+  return options.level == 1 and math.min(radius, 32) or radius
+end
+
+local function bearing_to(origin, point)
+  local best, nearest = 0, math.huge
+  for i = 0, 7 do
+    local distance = D.distance(D.point(origin, i, 1), point)
+    if distance < nearest then
+      best, nearest = i, distance
+    end
   end
-  local point, bearing, pollution = intel.route(home, patrol, radius, tick, options)
-  if not point or (pollution < 1 and tick >= home.alarm and tick >= (home.contact_until or 0)) then
-    return
+  return best
+end
+
+function missions.dispatch(state, home, tick, options, request)
+  local patrol = not request and options.patrol and (home.patrol_next or not options.scout)
+  local radius = missions.range(options, patrol)
+  local point, bearing, pollution
+  if request then
+    point = request.point
+    bearing = bearing_to(home.nest.position, point)
+  else
+    point, bearing, pollution = intel.route(home, patrol, radius, tick, options)
+    if
+      not point or (pollution < 1 and tick >= home.alarm and tick >= (home.contact_until or 0))
+    then
+      return
+    end
   end
   local unit = recruit(home, state, options.reserve)
   if not unit then
@@ -51,14 +73,18 @@ function missions.dispatch(state, home, tick, options)
     nest = home.nest,
     surface = unit.surface,
     bearing = bearing,
+    manual = request,
+    starting_health = unit.health,
     role = patrol and "patrol" or "scout",
     radius = radius,
     leg = 1,
     deadline = tick + (patrol and 2400 or 1800),
   }
   if not visit(state, job, home, point, tick) then
-    home.failed, home.retry_at = bearing % 8, tick + D.cooldown
-    home.bearing = (bearing + 1) % 8
+    if not request then
+      home.failed, home.retry_at = bearing % 8, tick + D.cooldown
+      home.bearing = (bearing + 1) % 8
+    end
     return
   end
   home.last, home.active = job.id, job.id
@@ -66,6 +92,7 @@ function missions.dispatch(state, home, tick, options)
   home.patrol_next = not patrol
   state.jobs[#state.jobs + 1] = job
   state.busy[job.id] = true
+  return true
 end
 
 local function can_help(home, tick)
@@ -273,6 +300,46 @@ local function guard(state, job, home, tick, options)
   end
 end
 
+local function sweep(state, job, home, tick)
+  local origin, p = home.nest.position, job.unit.position
+  local distance = math.sqrt(D.distance(origin, p))
+  if distance < 10 or tick + 120 >= job.deadline or not state.probes or state.probes <= 0 then
+    return false
+  end
+  local x, y = (p.x - origin.x) / distance, (p.y - origin.y) / distance
+  local side = job.id % 2 == 0 and 7 or -7
+  local point = { x = p.x - x - side * y, y = p.y - y + side * x }
+  if not job.surface.is_chunk_generated({ math.floor(point.x / 32), math.floor(point.y / 32) }) then
+    return false
+  end
+  state.probes = state.probes - 1
+  if not visit(state, job, home, point, tick) then
+    return false
+  end
+  job.sweeping = true
+  job.deadline = math.min(job.deadline, tick + 240)
+  return true
+end
+
+local function scout(state, job, home, contact, tick, options)
+  local p = job.unit.position
+  local arrived = D.distance(p, nav.goal(job)) <= 3 ^ 2
+  if job.starting_health and job.unit.health < job.starting_health then
+    send_home(state, job, home, tick)
+    return
+  end
+  if not arrived and (not contact or job.sweeping) then
+    return
+  end
+  if not contact and not job.report then
+    intel.keep(job, { kind = "clear", point = p, seen = tick })
+  end
+  if options.level >= 2 and not job.sweeping and sweep(state, job, home, tick) then
+    return
+  end
+  send_home(state, job, home, tick)
+end
+
 function missions.step(state, job, tick, options)
   local home = state.homes[job.home]
   if not home or not home.nest.valid or home.nest.force.name ~= "enemy" or not orders.owns(job) then
@@ -282,9 +349,26 @@ function missions.step(state, job, tick, options)
   if unit.surface ~= nest.surface or (state.surface and unit.surface ~= state.surface) then
     return false
   end
+  local request = job.manual
+  if
+    request
+    and (
+      job.recalled
+      or not options.scout
+      or request.chain and not options.raids
+      or not requests.authorised(request, job.surface)
+    )
+  then
+    job.recalled, job.report = true, nil
+    if job.phase ~= "home" then
+      send_home(state, job, home, tick)
+    end
+  end
   if job.phase == "home" and D.distance(unit.position, nest.position) <= 6 ^ 2 then
     job.returned = true
-    intel.deliver(home, job, tick)
+    if not request or not request.chain then
+      intel.deliver(home, job, tick)
+    end
     return false
   end
   local expired = tick >= job.deadline
@@ -333,11 +417,8 @@ function missions.step(state, job, tick, options)
     send_home(state, job, home, tick)
   elseif job.role == "patrol" then
     patrol(state, job, home, contact, target, tick)
-  elseif contact or D.distance(unit.position, nav.goal(job)) <= 3 ^ 2 then
-    if not contact then
-      intel.keep(job, { kind = "clear", point = unit.position, seen = tick })
-    end
-    send_home(state, job, home, tick)
+  else
+    scout(state, job, home, contact, tick, options)
   end
   return true
 end

@@ -44,6 +44,7 @@ function worlds.pause(state, tick)
     missions.release(state, i, tick)
   end
   state.distress = nil
+  state.scout_result = nil
   state.homes, state.order = {}, {}
   state.chunks, state.discovered, state.paused = nil, false, true
 end
@@ -202,7 +203,7 @@ local function choose(cursor, field)
   end
 end
 
-local function review_jobs(tick, budget)
+local function review_jobs(tick, budget, completed)
   local remaining = D.job_batch
   local list = storage.worlds
   local start = ((storage.job_world or 1) - 1) % #list + 1
@@ -214,10 +215,14 @@ local function review_jobs(tick, budget)
       local count = math.min(#state.jobs, remaining)
       for _ = 1, count do
         local i = (state.job_cursor - 1) % #state.jobs + 1
-        if missions.step(state, state.jobs[i], tick, state.options) then
+        local job = state.jobs[i]
+        if missions.step(state, job, tick, state.options) then
           state.job_cursor = i + 1
         else
           missions.release(state, i, tick)
+          if job.manual then
+            completed(state, job, tick)
+          end
           state.job_cursor = i
         end
       end
@@ -243,7 +248,7 @@ function worlds.capacity(source)
   return jobs - #source.jobs, launch, active
 end
 
-function worlds.update(tick, budget, discover, inspect)
+function worlds.update(tick, budget, discover, inspect, completed)
   if tick % 60 == 0 then
     worlds.expire(tick)
   end
@@ -253,7 +258,7 @@ function worlds.update(tick, budget, discover, inspect)
     raids.update(party, party.surface, tick)
     budget = party.probes
   end
-  budget = review_jobs(tick, budget)
+  budget = review_jobs(tick, budget, completed)
   local scan = choose("scan_world")
   if scan then
     discover(scan, scan.surface, tick)

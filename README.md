@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.3.1</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.4.0</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -34,7 +34,8 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.3.1.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.4.0.zip` in your mods folder without extracting it.
+   Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
 3. Open **Settings → Mod settings**, select a tab below and find **Bug Advanced**.
@@ -59,8 +60,8 @@ the previous one. Individual switches let you turn off tactics you don't want.
 | :---: | --- |
 | **0** | Bug Advanced releases its units. Factorio takes over. Startup combat rules stay active. |
 | **1** | Scouts look for nearby targets. Raiders can withdraw from losing fights. Trips stay close to home. |
-| **2** | Patrols follow circuits and give chase. Bugs can take detours, spread out and look for clearer shots. |
-| **3** | **Default.** Parties compare defences, flank exposed sections and push through a breach. |
+| **2** | Scouts can sweep sideways. Patrols follow circuits and give chase. Bugs can detour and look for clearer shots. |
+| **3** | **Default.** Raiders gather for longer marches, compare defences, flank and push through a breach. |
 | **4** | Neighbours share reports, launch joint raids and help defend a nest. A raid can receive reinforcements. |
 | **5** | Nests remember costly approaches and successful breaches. Recent outcomes influence where they scout next. |
 
@@ -111,8 +112,10 @@ to recall raiders while keeping reconnaissance active. Switching off both **Send
 
 | Stage | What the bugs do | How to respond |
 | --- | --- | --- |
-| **Scout** | Follow local pollution and carry sightings home. Patrols can pursue a player or vehicle and alert a nearby patrol. | Intercept the scout before it delivers the report. |
+| **Scout** | One bug approaches, looks around and goes home. From level 2 it can make one short sideways pass. A hit or a turret sighting sends it back early. | Intercept it before it delivers the report. |
+| **Patrol** | A guard circles the nest. From level 2 it can briefly chase a nearby intruder and alert another patrol. | Break contact and leave the patrol area. |
 | **Choose** | Compare exposed infrastructure, walls, gates, distance and nearby turrets. | Protect isolated radar, power and repair buildings. |
+| **Assemble** | For targets at least 24 tiles away, coordinated raiders gather about eight tiles from their own nest. They wait up to three seconds for stragglers. | Watch for several fighters bunching up and setting off together. |
 | **Approach** | A party of three or more can split between the front and a less guarded flank. Spitters seek a clear shot. | Check side approaches and gaps in turret coverage. |
 | **Breach** | A strong party can push through one opening to reach a building behind it. | Close gaps quickly and leave room between walls and equipment. |
 | **Retreat** | Wounded fighters go home. The party can withdraw when repairs undo its progress or the nest comes under attack. | Keep repairs going while protecting the bots doing the work. |
@@ -141,7 +144,7 @@ The first five switches are on by default. Their minimum levels still apply.
 | Map switch | Level | Effect |
 | --- | :---: | --- |
 | Prioritise infrastructure | 3 | Weigh exposed power, radar, repair and production sites. Strong parties may challenge a lone turret. |
-| Coordinate attacks | 3 | Stage spitters behind biters and wait briefly for both approaches. |
+| Coordinate attacks | 3 | Gather near the nest, stage spitters behind biters and wait briefly for both approaches. |
 | Flank defences | 3 | Approach from the less guarded side when the report shows uneven coverage. |
 | Exploit own breaches | 3 | After breaking a wall or gate, pursue one exposed building within nine tiles behind it. |
 | Send reinforcements | 4 | Allow one wave of up to two spare fighters if they can arrive in time and fit under the cap. |
@@ -182,32 +185,61 @@ finish a mission.
 ## Admin commands
 
 > [!WARNING]
-> **Manual raids can damage your factory.** To try one safely, load a copy of your save,
-> stand near a wall and enter `/bug-advanced raid here`. The mark stays where you stood.
+> **Raids can damage your factory.** Try this on a copy of your save. Stand by an
+> exposed wall near an enemy nest, then step away after entering the command.
 
-| Command | Action |
+```text
+/bug-advanced scout here then=raid size=2 focus=wall
+```
+
+Watch for **one scout first**. Only after it returns with a suitable wall or gate
+sighting can two fighters leave. If the scout dies, is recalled or loses its orders,
+the follow-up is cancelled. The nest also checks the available defenders, raid slots
+and recovery timers again. Your team and admin access must still match when it returns.
+
+| What you want | Example |
 | --- | --- |
-| `/bug-advanced raid` | Ask a ready nest to act on a recent scout or patrol report. |
-| `/bug-advanced raid here` | Use your character’s physical position, even in remote view. In-game only. No report needed. |
-| `/bug-advanced raid 52 96 nauvis` | Mark whole-tile coordinates. Replace the numbers and optional surface name with your own. |
-| `/bug-advanced status` | Show the phase of the manual raid and the number of raid slots in use across the save. |
-| `/bug-advanced recall` | Send the manual party on this surface home. Other raids keep their orders. |
-| `/bug-advanced help` | List the commands. |
+| Send one scout without requesting an attack | `/bug-advanced scout here` |
+| Scout an area, then raid a suitable target | `/bug-advanced scout 51 96 nauvis then=raid` |
+| Send a party straight to your position | `/bug-advanced raid here` |
+| Check a specific area for exposed industry | `/bug-advanced raid 52 96 nauvis size=3 focus=industry` |
+| Let a nest choose from recent reports | `/bug-advanced raid` |
+| Use recent reports to challenge an isolated turret | `/bug-advanced raid focus=turret size=4` |
+| Check the current phase and shared raid slots | `/bug-advanced status` |
+| Recall the manual party and cancel a pending attack | `/bug-advanced recall` |
+| Show the in-game command guide | `/bug-advanced help` |
 
-In-game commands require admin access and default to your physical surface.
-Server console and RCON default to Nauvis. Append a configured surface name to
-`status`, `recall` or coordinates to select another surface. Marked areas must be
-generated and, for in-game players, charted by their team.
+**Choose a location.** `here` marks where your character stands, even in remote view.
+Use whole-tile `X Y` coordinates instead for the server console or RCON. The default
+surface is your physical surface in-game or Nauvis on the server. Add a configured
+surface name after coordinates, `status` or `recall`. Marks must be on generated terrain
+and, for players, charted by their team.
 
-**What to expect.** A marked raid tries up to four ready nests within 256 tiles,
-nearest first. Marking a location bypasses the need for a scout report. Fighters inspect the area on arrival and may turn back if they find
-no suitable structure within 12 tiles. Only one manual raid can run per surface.
-Allow one game second between attempts across the save. Normal limits, garrisons,
-recovery, reservations and diplomacy still apply.
+**Combine options.** Put them after the location in any order. A raid using an
+existing report also accepts `size` and `focus` without a location.
 
-**If nobody leaves**, check that intelligence is at least **1**, **Launch from reports** is
-on, and scouts or patrols are enabled. With the default garrison of three, a nest needs
-at least five free defenders to send two. Fighters need at least 80% health.
+- `then=raid` uses only this scout’s report. A standalone scout can still inform
+  automatic raids when those are enabled.
+- `size=2` through `size=8` sets a maximum across both nests and reinforcements.
+  Stay within the active pressure preset. The default **Standard** allows four.
+- `focus=wall` includes gates. `focus=industry` looks for facilities such as drills,
+  furnaces and radars. `focus=turret` requires level 3 or higher and **Prioritise
+  infrastructure**. Focus restricts the first target. Normal safety checks and
+  follow-up tactics still apply.
+
+**If nobody leaves**, use `/bug-advanced status` and check **Map → Bug Advanced**.
+Intelligence must be at least 1. Scouts need **Send scouts**. Raids need **Launch
+from reports** and either scouts or patrols. With the default garrison of three,
+a nest needs four free defenders for a scout or five for two fighters. Fighters need
+at least 80% health. An automatic raid one fighter short gets one more check after
+two game seconds. A manual request reports the shortage immediately.
+
+A marked mission tries up to four ready nests, nearest first. Scouts use **Scout
+distance** (64 tiles by default, capped at 32 on level 1). Direct raids can start
+within 256 tiles and skip reconnaissance. Parties can turn back without a suitable
+target within 12 tiles of the mark. Only one manual mission can run per surface.
+Allow one game second between requests across the save. Recall leaves automatic
+raids and Factorio’s own groups alone.
 
 ## How cover works
 
@@ -331,7 +363,7 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 | Symptom | Check first |
 | --- | --- |
 | No automatic raids | Enable **Launch from reports** and at least one of **Send scouts** or **Patrol nest approaches**. A report must make it home. Check hostility, peaceful mode and recovery. |
-| A manual raid cannot start | Run `/bug-advanced status`. Check the [raid requirements](#admin-commands), selected surface and number of available fighters. |
+| A manual mission cannot start | Run `/bug-advanced status`. Check the [raid requirements](#admin-commands), selected surface and number of available fighters. |
 | A party arrives and turns back | Mark a spot near an exposed structure. A dangerous approach, repaired wall or empty target area can end the attack. |
 | No scout alerts | On the `player` force, enable **Enemy sightings** under **Per player**. The chunk must be visible live. Alerts mark the chunk centre at the time of sighting, at most once per game minute. |
 | Spitters still damage buildings | Check splash and open gates. For modded enemies or walls, check the matching Startup switches. Custom attacks can use different rules. |

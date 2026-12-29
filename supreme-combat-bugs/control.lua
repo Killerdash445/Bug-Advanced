@@ -1,3 +1,4 @@
+local admin = require("scripts.admin")
 local D = require("scripts.decisions")
 local intel = require("scripts.intelligence")
 local missions = require("scripts.missions")
@@ -251,9 +252,10 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
   if home.active or home.raid or tick < home.due then
     return
   end
-  if launch and raids.dispatch(state, home, tick, state.options) then
+  if launch and raids.automatic(state, home, tick) then
     return
   end
+  home.waiting = nil
   if #state.jobs < capacity then
     home.due = tick + 600
     missions.dispatch(state, home, tick, state.options)
@@ -292,11 +294,11 @@ local function update(event)
     end
   end
   if budget then
-    worlds.update(tick, budget, discover, inspect_home)
+    worlds.update(tick, budget, discover, inspect_home, admin.completed)
   end
 end
 
-require("scripts.admin").register(hostile)
+admin.register(hostile)
 
 script.on_init(initialise)
 script.on_configuration_changed(initialise)

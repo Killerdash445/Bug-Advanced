@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.4.0
+Date: 2026-12-28
+  Features:
+    - Lone scouts can make a short sideways sweep from intelligence level 2. They turn back under fire.
+    - Coordinated raiders gather near their nest before longer marches from level 3. Stragglers cannot hold up departure indefinitely.
+    - Nests one fighter short of a raid check again after two seconds before sending a patrol.
+    - Admins can send a scout to an area, optionally follow its returned report with a raid, cap the party size and select the first target type.
+    - /bug-advanced status and recall now cover scouting, assembly and follow-up raids. Use /bug-advanced help for examples.
+  Bugfixes:
+    - Returning raiders now report turrets spotted at first contact even between regular threat checks.
+---------------------------------------------------------------------------------------------------
 Version: 1.3.1
 Date: 2026-12-28
   Compatibility:

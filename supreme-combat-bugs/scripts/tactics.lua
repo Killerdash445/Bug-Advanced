@@ -16,6 +16,32 @@ local function deploy(state, home, raid, tick, member, radius)
   nav.start(state, member, home, point, "out", tick, radius, raid)
 end
 
+local function rally_point(nest, target)
+  local p = nest.position
+  local distance = math.sqrt(D.distance(p, target))
+  if distance < 24 then
+    return
+  end
+  local x = p.x + (target.x - p.x) * 8 / distance
+  local y = p.y + (target.y - p.y) * 8 / distance
+  if nest.surface.is_chunk_generated({ math.floor(x / 32), math.floor(y / 32) }) then
+    return { x = x, y = y }
+  end
+end
+
+local function march(state, home, raid, tick)
+  raid.rally = nil
+  for i, member in ipairs(raid.members) do
+    local radius = state.options.level >= 3 and 6 + i % 3 or 7
+    if raid.coordinated and member.ranged then
+      radius = 9
+    end
+    local base = member.support and state.homes[raid.partner] or home
+    member.wing = member.wing and state.options.flanking
+    deploy(state, base, raid, tick, member, member.wing and 2 or radius)
+  end
+end
+
 function tactics.launch(state, home, raid, tick)
   local options = state.options
   raid.coordinated = options.coordination
@@ -38,19 +64,49 @@ function tactics.launch(state, home, raid, tick)
     wing = options.coordination and raid.started >= 3 and math.floor(raid.started / 2)
       or raid.started
   end
+  local front = raid.coordinated and rally_point(raid.nest, goal.point)
+  local rear = front and raid.partner and rally_point(state.homes[raid.partner].nest, goal.point)
+  if front and (not raid.partner or rear) then
+    raid.rally = tick + assembly_time
+  end
   for i, member in ipairs(raid.members) do
     member.wing = i <= wing
-    local radius = options.level >= 3 and 6 + i % 3 or 7
-    if options.coordination and member.ranged then
-      radius = 9
+    if raid.rally then
+      state.busy[member.id] = true
+      orders.walk(member, member.support and rear or front, "rally", tick, 3, true)
     end
-    local base = member.support and state.homes[raid.partner] or home
-    deploy(state, base, raid, tick, member, member.wing and 2 or radius)
   end
+  if not raid.rally then
+    march(state, home, raid, tick)
+  end
+end
+
+local function gathering(raid, tick)
+  if not raid.coordinated or tick >= raid.rally or raid.hit_until then
+    return false
+  end
+  if tick < raid.departed + 40 then
+    return true
+  end
+  for _, member in ipairs(raid.members) do
+    if D.distance(member.goal, member.unit.position) > 4 ^ 2 then
+      return true
+    end
+  end
+  return false
 end
 
 function tactics.assemble(state, home, raid, ready, tick)
   local options = state.options
+  if raid.rally then
+    if #raid.members < S.min_party then
+      return "withdraw"
+    end
+    if ready == 0 and gathering(raid, tick) then
+      return "wait"
+    end
+    march(state, home, raid, tick)
+  end
   local wing, melee, partner = false, false, false
   local observer, nearest = nil, math.huge
   local needs_front, needs_melee = false, false

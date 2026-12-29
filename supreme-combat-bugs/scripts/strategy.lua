@@ -214,6 +214,8 @@ end
 local function compare(plan, report, site, best)
   if
     not site.health
+    or (plan.focus and site.kind ~= plan.focus)
+    or (plan.mark and D.distance(plan.mark, site.point) > D.sight ^ 2)
     or D.distance(plan.origin, site.point) > plan.range
     or superseded(plan, report, site)
   then
@@ -257,8 +259,10 @@ local function compare(plan, report, site, best)
   return best
 end
 
-function S.plan(home, fronts, options, tick, strength)
+function S.plan(home, fronts, options, tick, strength, request)
   local plan = {
+    focus = request and request.focus,
+    mark = request and request.mark,
     home = home,
     options = options,
     origin = home.nest.position,
@@ -270,8 +274,9 @@ function S.plan(home, fronts, options, tick, strength)
     strength = strength,
   }
   local best, latest
-  for i = #home.reports, 1, -1 do
-    local report = home.reports[i]
+  local reports = request and request.report and { request.report } or home.reports
+  for i = #reports, 1, -1 do
+    local report = reports[i]
     if report.sites and S.current(report, home, options, tick) then
       if plan.level > 3 then
         for _, site in ipairs(report.sites) do
@@ -312,6 +317,7 @@ function S.contact(
       planned = { index = i, score = score or 0 }
     elseif
       (area or level >= 3)
+      and (not objective.focus or site.kind == objective.focus)
       and distance <= radius ^ 2
       and score
       and stronger(alternative, site, score)

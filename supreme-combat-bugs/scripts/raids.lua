@@ -17,7 +17,7 @@ local function recruit(home, state, reserve, cap, minimum)
   local available = orders.gather(home, state, reserve, true)
   local limit = math.min(#available - reserve, cap)
   if limit < minimum then
-    return
+    return nil, nil, limit == minimum - 1
   end
   if state.options.planning then
     available = planning.rank(available)
@@ -66,13 +66,13 @@ local function confirmed(peer, home, objective, tick)
   end
 end
 
-local function combine(state, home, objective, members, tick, options)
+local function combine(state, home, objective, members, tick, options, capacity)
   if
     not options.sharing
     or not options.coordination
     or not options.flanking
     or not objective.partner
-    or options.limits.size < 3
+    or capacity < 3
   then
     return
   end
@@ -104,7 +104,7 @@ local function combine(state, home, objective, members, tick, options)
   then
     return
   end
-  local size = math.min(options.limits.size, math.max(3, #members))
+  local size = math.min(capacity, math.max(3, #members))
   local helpers, strength = recruit(peer, state, options.reserve, math.floor(size / 2), 1)
   if not helpers then
     return
@@ -141,36 +141,42 @@ end
 
 function raids.dispatch(state, home, tick, options, request)
   local point = request and request.point
+  local mark = point or request and request.mark
   if
     options.level == 0
     or not options.raids
     or #state.raids >= options.limits.fronts
     or #state.fronts >= S.history_limit
-    or not raids.ready(home, tick, options, point)
+    or not raids.ready(home, tick, options, mark)
     or recovering(state, home.id, tick)
-    or point and not S.area_open(state.fronts, point, tick)
+    or mark and not S.area_open(state.fronts, mark, tick)
   then
     return false
   end
-  local members, strength = recruit(home, state, options.reserve, options.limits.size, S.min_party)
+  local capacity = options.limits.size
+  if request and request.size then
+    capacity = math.min(capacity, request.size)
+  end
+  local members, strength, short = recruit(home, state, options.reserve, capacity, S.min_party)
   if not members then
-    return false
+    return false, nil, short
   end
   local objective = point and { kind = "area", point = point }
-    or S.plan(home, state.fronts, options, tick, strength)
+    or S.plan(home, state.fronts, options, tick, strength, request)
   if not objective then
     return false
   end
   if not point and options.reinforcements and #members >= 4 and objective.health >= 140 then
     local reserve = members[#members]
     local reduced = strength - power(reserve.unit, reserve.fitness)
-    local plan = S.plan(home, state.fronts, options, tick, reduced)
+    local plan = S.plan(home, state.fronts, options, tick, reduced, request)
     if plan and plan.point == objective.point and plan.kind == objective.kind then
       table.remove(members)
       objective = plan
     end
   end
-  local partner = combine(state, home, objective, members, tick, options)
+  objective.focus = request and request.focus
+  local partner = combine(state, home, objective, members, tick, options, capacity)
   local front = { point = objective.point, home = home.id, partner = partner }
   local raid = {
     home = home.id,
@@ -179,7 +185,7 @@ function raids.dispatch(state, home, tick, options, request)
     members = members,
     started = #members,
     committed = #members,
-    capacity = options.limits.size,
+    capacity = capacity,
     reserve = options.reserve,
     departed = tick,
     manual = request and true,
@@ -196,6 +202,17 @@ function raids.dispatch(state, home, tick, options, request)
   home.raid = true
   tactics.launch(state, home, raid, tick)
   return true, raid.started
+end
+
+function raids.automatic(state, home, tick)
+  local sent, _, short = raids.dispatch(state, home, tick, state.options)
+  if short and not home.waiting then
+    home.waiting = true
+    home.due = tick + 120
+    return true
+  end
+  home.waiting = nil
+  return sent
 end
 
 local function release(state, raid, index)
@@ -247,7 +264,7 @@ local function recall(state, raid, member, tick)
 end
 
 local function withdraw(state, raid, tick)
-  raid.phase, raid.route = "withdraw", nil
+  raid.phase, raid.route, raid.rally = "withdraw", nil, nil
   raid.deadline = tick + D.return_time
   for _, member in ipairs(raid.members) do
     if not member.returning then
@@ -380,6 +397,9 @@ end
 
 local function engage(state, raid, lead, power_sum, tick, count, strength)
   local report, _, entities = intel.observe(lead.unit, tick, state.options.targeting)
+  if report and report.kind == "turret" then
+    intel.keep(lead, report)
+  end
   if not report or not report.sites then
     return false
   end
@@ -398,6 +418,7 @@ local function engage(state, raid, lead, power_sum, tick, count, strength)
   )
   if not index then
     return raid.objective.kind ~= "area"
+      and not raid.objective.focus
       and planning.redirect(raid, state.options, tick, count, strength)
       and redirect(state, raid, lead, report, entities, power_sum, tick)
   end
