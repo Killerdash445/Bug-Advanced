@@ -95,6 +95,9 @@ end
 
 local function ignore(list, name, reason)
   if not list.ignored[name] then
+    if reason == "capacity" then
+      list.limited = true
+    end
     if #list.skipped >= max_ignored then
       list.limited = true
       return

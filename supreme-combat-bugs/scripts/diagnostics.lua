@@ -51,7 +51,8 @@ local function reason(list, unit, state, hostile)
   if list.ignored[unit.name] then
     return list.ignored[unit.name]
   end
-  if not list.allowed[unit.name] then
+  local nest_type = unit.type == "unit-spawner"
+  if not (nest_type and list.accepts[unit.name] or list.allowed[unit.name]) then
     return "unknown"
   end
   if storage.reservation_check == false then
@@ -59,6 +60,9 @@ local function reason(list, unit, state, hostile)
   end
   if state.paused or state.options.level == 0 or unit.surface.peaceful_mode or not hostile() then
     return "paused"
+  end
+  if nest_type then
+    return state.homes[unit.unit_number] and "tracked" or "waiting"
   end
   local ai = unit.commandable
   local nest = ai and ai.spawner
@@ -76,7 +80,7 @@ end
 
 local function inspect(list, player, hostile)
   local unit = player and player.selected
-  if not unit or not unit.valid or unit.type ~= "unit" then
+  if not unit or not unit.valid or (unit.type ~= "unit" and unit.type ~= "unit-spawner") then
     return label("select")
   end
   local position = unit.position
@@ -85,6 +89,12 @@ local function inspect(list, player, hostile)
     return label("select")
   end
   local result = reason(list, unit, worlds.find(unit.surface), hostile)
+  if unit.type == "unit-spawner" then
+    return label("inspect", unit.name, label("nest"), label(result))
+  end
+  if not list.allowed[unit.name] or result == "force" then
+    return label("inspect", unit.name, label("outside"), label(result))
+  end
   return label("inspect", unit.name, role(list, unit.name), label(result))
 end
 

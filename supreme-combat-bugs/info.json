@@ -17,5 +17,5 @@
     "? jetpack",
     "? combat-mechanics-overhaul"
   ],
-  "description": "Enemy nests scout weak points, coordinate raids and defend their neighbours. Choose the intelligence level, raid pressure and wall protection in Mod Settings. Optionally include supported modded bugs and up to three extra surfaces."
+  "description": "Enemy nests scout weak points, coordinate raids and defend their neighbours. Choose intelligence, raid pressure and wall protection. Optionally detect modded ground units, assign adaptive roles and manage up to three extra surfaces."
 }

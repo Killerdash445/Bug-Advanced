@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.4.0</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.5.0</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -20,6 +20,7 @@
   <a href="#intelligence-and-settings">Settings</a> &nbsp;·&nbsp;
   <a href="#how-raids-work">Raids</a> &nbsp;·&nbsp;
   <a href="#admin-commands">Admin commands</a> &nbsp;·&nbsp;
+  <a href="#choose-which-bugs-to-manage">Modded species</a> &nbsp;·&nbsp;
   <a href="#compatibility">Compatibility</a> &nbsp;·&nbsp;
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -34,7 +35,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.4.0.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.5.0.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
@@ -42,7 +43,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 
 | Tab | What you control | When it applies |
 | --- | --- | --- |
-| **Map** | Intelligence, raids, movement, surfaces and server limits | During play, shared across the save |
+| **Map** | Intelligence, raids, movement, [species](#choose-which-bugs-to-manage), surfaces and server limits | During play, shared across the save |
 | **Per player** | **Enemy sightings** → Off, Scouts only, or Scouts and patrols | Your own alerts, off by default |
 | **Startup** | [Wall cover](#how-cover-works), weapons, acid pools and [combat stats](#combat-settings) | After restarting Factorio, across teams and surfaces |
 
@@ -206,6 +207,10 @@ and recovery timers again. Your team and admin access must still match when it r
 | Let a nest choose from recent reports | `/bug-advanced raid` |
 | Use recent reports to challenge an isolated turret | `/bug-advanced raid focus=turret size=4` |
 | Check the current phase and shared raid slots | `/bug-advanced status` |
+| Check the active detection mode and prototype counts | `/bug-advanced compatibility` |
+| List eligible units and roles, eight per page | `/bug-advanced species` or `/bug-advanced species 2` |
+| See why a candidate was skipped | `/bug-advanced species ignored` or `/bug-advanced species ignored 2` |
+| Check a visible unit or nest under your cursor in game | `/bug-advanced inspect` |
 | Recall the manual party and cancel a pending attack | `/bug-advanced recall` |
 | Show the in-game command guide | `/bug-advanced help` |
 
@@ -313,14 +318,60 @@ Rampant Fixed has not been verified.
 
 ### Choose which bugs to manage
 
-The default is **vanilla biters and spitters on Nauvis**. Two settings share the name
-**Include supported modded bugs**. Enable either one or both, depending on your goal.
+The default is **vanilla biters and spitters on Nauvis**. Choose your coverage under
+**Mod settings → Map → Bug Advanced**. Existing saves keep their previous coverage.
+
+| Recruitment | Map settings |
+| --- | --- |
+| Vanilla only | Leave both species switches off. |
+| Supported families | Enable **Include supported modded bugs** for Cold, Toxic, Explosive and Armoured Biters, small through behemoth. |
+| Automatic | Enable **Automatically detect additional species**. This takes precedence and checks the actual offspring of each nest type, including supported families. |
+
+**Trying a new enemy mod?** Test a save copy. Run `/bug-advanced compatibility` and
+`/bug-advanced species ignored`. Use **Excluded unit names** or **Excluded nest names**
+for exceptions. Enter exact prototype names, separated by commas. Exclusions work in
+every mode. Affected missions end and raid recovery still applies.
+
+Only free ground defenders from their own enemy nest can join. A listed species can
+still be unavailable because of orders, health, garrison requirements or reservations.
+Detection skips special movement, temporary units it can recognise and likely bosses.
+**Include compatible bosses** is off by default. Names and health are imperfect clues,
+so exclude any scripted encounter that needs exclusive control of its units.
+
+<details>
+<summary><strong>Adaptive roles, limits and guidance for mod authors</strong></summary>
+
+**Adaptive combat roles** works with automatic detection. Fast units get priority for
+scouting and flanking. Heavy units lead assaults and respond to calls for help. Ranged
+and siege units support melee fighters. Coordinated siege units stage farther back.
+The game still controls weapon use. Existing fighters keep their assigned roles.
+
+Detection checks up to 256 eligible nest types, 512 unit types and 64 eligible types
+per nest. Diagnostics retain up to 512 skipped entries and flag a limit in the summary.
+The catalogue is shared between surfaces. **Log compatibility summary** writes counts
+when the catalogue is rebuilt. It is off by default.
+
+Mod authors can register an optional hint in `data-updates.lua`. Use an exact unit name
+and one of `fast`, `melee`, `heavy`, `ranged` or `siege`. Use `ignore` for a unit or nest
+to exclude it from recruitment in all modes. A role hint never bypasses eligibility.
+
+```lua
+local registry = data.raw["mod-data"] and data.raw["mod-data"]["scb-species"]
+if registry then
+  registry.data["my-acid-hunter"] = "ranged"
+  registry.data["my-scripted-queen"] = "ignore"
+end
+```
+
+</details>
+
+**Combat changes are separate.** Automatic recruitment leaves weapon prototypes and
+stats alone. Use the Startup controls for those changes.
 
 | Goal | Setting | Coverage |
 | --- | --- | --- |
-| Recruit scouts, patrols and raiders | **Map → Coverage** | Small through behemoth defenders from installed Cold, Toxic, Explosive and Armoured Biter families. |
 | Apply combat rules | **Startup → Combat** | Supported Cold, Toxic and Explosive attacks and stats. Armoured Biters support stat changes. |
-| Extend combat to compatible variants | **Startup → Combat → Additional species and bosses** | Also enable modded combat. Bosses such as Mothers and Leviathans stay outside raid recruitment. |
+| Extend combat to compatible variants | **Startup → Combat → Additional species and bosses** | Also enable modded combat. This switch alone never enables boss recruitment. |
 
 For extra worlds, enter up to three exact names in **Map → Coverage · Additional surface names**,
 separated by commas, for example `arena, frontier`. The surfaces must contain eligible nests.
@@ -352,6 +403,8 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
+- **Upgrading to 1.5.0** — Automatic detection and boss recruitment start off.
+  Your existing supported-family switch, active eligible missions and cooldowns carry over.
 - **Upgrading from a 0.x preview** — The five named intelligence options from 0.3.0 map
   to levels 1–5 in order. Existing cooldowns continue and new options use their defaults.
 - **Removing** — Set intelligence to **0**, let the simulation run briefly and save. Close

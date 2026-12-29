@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.5.0
+Date: 2026-12-29
+  Features:
+    - Enable automatic species detection under Map to recruit compatible ground units from their own enemy nests. Existing saves keep their coverage settings.
+    - Adaptive roles favour fast scouts, heavy defenders and mixed raid parties. Mod authors can suggest roles or exclude prototypes.
+    - Exclude specific units or nests by prototype name. Possible bosses require a separate opt-in during detection.
+    - Admins can use /bug-advanced compatibility, species, species ignored and inspect to check coverage and recruitment.
+  Compatibility:
+    - Keep combat settings separate from recruitment. Other forces, existing groups and Bug API reservations remain outside recruitment.
+    - Release affected missions when coverage changes and preserve recovery timers.
+  Optimizations:
+    - Cache eligible defenders per nest type and reuse the catalogue across surfaces. Keep the existing shared mission and route limits.
+---------------------------------------------------------------------------------------------------
 Version: 1.4.0
 Date: 2026-12-28
   Features:
