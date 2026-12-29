@@ -13,8 +13,8 @@ local function power(unit, fitness)
   return fitness * math.min(2, math.max(1, math.sqrt(unit.max_health / 50)))
 end
 
-local function recruit(home, state, reserve, cap, minimum)
-  local available = orders.gather(home, state, reserve, true)
+local function recruit(home, state, reserve, cap, minimum, scan)
+  local available = orders.gather(home, state, reserve, true, scan)
   local limit = math.min(#available - reserve, cap)
   if limit < minimum then
     return nil, nil, limit == minimum - 1
@@ -213,7 +213,7 @@ local function muster(state, home, tick, pool, goal)
   pool.short = true
 end
 
-function raids.dispatch(state, home, tick, options, request, pool)
+function raids.dispatch(state, home, tick, options, request, pool, scan)
   local point = request and request.point
   local mark = point or request and request.mark
   local policy = D.policy(options, request)
@@ -238,7 +238,7 @@ function raids.dispatch(state, home, tick, options, request, pool)
     members, strength, donors = muster(state, home, tick, pool, mark)
     capacity = members and #members
   else
-    members, strength, short = recruit(home, state, options.reserve, capacity, S.min_party)
+    members, strength, short = recruit(home, state, options.reserve, capacity, S.min_party, scan)
   end
   if not members then
     return false, nil, short
@@ -302,8 +302,8 @@ function raids.dispatch(state, home, tick, options, request, pool)
   return true, raid.started, nil, donors and #donors + 1
 end
 
-function raids.automatic(state, home, tick)
-  local sent, _, short = raids.dispatch(state, home, tick, state.options)
+function raids.automatic(state, home, tick, scan)
+  local sent, _, short = raids.dispatch(state, home, tick, state.options, nil, nil, scan)
   if short and not home.waiting then
     home.waiting = true
     home.due = tick + 120
@@ -589,13 +589,20 @@ local function review(raid, lead, strength, range, tick, count, options)
   }) == "press"
 end
 
+local function guns(raid, lead, tick)
+  if raid.review == tick + S.threat_interval and raid.guns ~= nil then
+    return raid.guns
+  end
+  return intel.guns(lead.unit)
+end
+
 local function exploit(state, raid, lead, strength, count, power_sum, tick, gap)
   local options = state.options
   if count ~= #raid.members or not tactics.can_push(raid, options, tick, count, strength, gap) then
     return false
   end
   local report, _, entities = intel.observe(lead.unit, tick, options.targeting)
-  if not report or #entities >= intel.site_limit or intel.guns(lead.unit) > 0 then
+  if not report or #entities >= intel.site_limit or guns(raid, lead, tick) > 0 then
     return false
   end
   if gap then
@@ -619,7 +626,7 @@ local function reinforce(state, home, raid, lead, tick, count)
   local size = tactics.wave_size(raid, options, tick, count)
   if size > 0 then
     raid.called = true
-    if intel.guns(lead.unit) > 0 then
+    if guns(raid, lead, tick) > 0 then
       return tactics.receive(state, home, raid, tick)
     end
     local reserve = math.max(raid.reserve, options.reserve)

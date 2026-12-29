@@ -95,17 +95,50 @@ function intel.observe(unit, tick, targeting)
     if #sites < intel.site_limit then
       report.observer = point
     end
-    if report.observer or intel.guns(unit) == 0 then
+    if report.observer or kind ~= "turret" and intel.guns(unit) == 0 then
       report.sites = sites
     end
     return report, best, entities
   end
 end
 
-function intel.keep(job, observation)
-  if not job.report or priority[observation.kind] >= priority[job.report.kind] then
-    job.report = observation
+local function weakest_wall(report)
+  local weak
+  for _, site in ipairs(report.sites) do
+    if site.integrity and site.integrity < (weak and weak.integrity or 1) then
+      weak = site
+    end
   end
+  return weak
+end
+
+local function prefer_gap(previous, observation)
+  if not previous.sites or not observation.observer or not observation.sites then
+    return false
+  end
+  local gap = weakest_wall(previous)
+  if not gap or D.distance(observation.observer, gap.point) <= D.sight ^ 2 then
+    return false
+  end
+  local other = weakest_wall(observation)
+  return not other or gap.integrity < other.integrity
+end
+
+function intel.keep(job, observation)
+  local previous = job.report
+  if previous and priority[observation.kind] < priority[previous.kind] then
+    return
+  end
+  if
+    job.perimeter
+    and previous
+    and previous.kind == "wall"
+    and observation.kind == "wall"
+    and prefer_gap(previous, observation)
+  then
+    return
+  end
+  job.report = observation
 end
 
 function intel.deliver(home, job, tick)
@@ -183,21 +216,40 @@ local function generated(surface, point)
   return surface.is_chunk_generated({ math.floor(point.x / 32), math.floor(point.y / 32) })
 end
 
-function intel.route(home, patrol, radius, tick, options, state)
+function intel.pollution(home, radius, threshold)
+  local surface, origin = home.nest.surface, home.nest.position
+  if surface.get_pollution(origin) >= threshold then
+    return true
+  end
+  local samples = {}
+  for i = 0, 7 do
+    local point = D.point(origin, home.bearing + i, radius)
+    local value = generated(surface, point) and surface.get_pollution(point)
+    samples[i] = value
+    if value and value >= threshold then
+      return true, samples
+    end
+  end
+  return false
+end
+
+function intel.route(home, patrol, radius, tick, options, state, samples)
   local surface, origin = home.nest.surface, home.nest.position
   local winner, high, heading
-  local pressure = surface.get_pollution(origin)
+  local sectors = not patrol and options.hive and hive.sectors(state, home)
   for i = 0, 7 do
     local index = home.bearing + i
     local point = D.point(origin, index, radius)
-    if generated(surface, point) then
-      local pollution = surface.get_pollution(point)
-      pressure = math.max(pressure, pollution)
+    local pollution = samples and samples[i]
+    if pollution == nil and generated(surface, point) then
+      pollution = surface.get_pollution(point)
+    end
+    if pollution then
       local score = D.score(point, pollution, home.reports, tick, patrol)
       if not patrol then
         score = score + memory.bias(home, options, point, tick, index % 8)
         if options.hive then
-          if hive.covered(state, home, point) then
+          if hive.covered(sectors, point) then
             score = score - 20
           elseif home.signal and D.distance(point, home.signal.point) <= 16 ^ 2 then
             score = score - 6 * D.confidence(home.signal, tick)
@@ -212,7 +264,7 @@ function intel.route(home, patrol, radius, tick, options, state)
       end
     end
   end
-  return winner, heading, pressure
+  return winner, heading
 end
 
 function intel.alert(state, job, tick)

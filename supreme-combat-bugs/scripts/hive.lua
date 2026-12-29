@@ -18,11 +18,58 @@ local function insert(list, distances, home, distance, limit)
   end
 end
 
+local function cell(position)
+  return math.floor(position.x / D.relay_radius), math.floor(position.y / D.relay_radius)
+end
+
+local function key(x, y)
+  return x .. "," .. y
+end
+
+function hive.remove(state, home)
+  local bucket = state.grid and state.grid[home.cell]
+  if bucket then
+    bucket[home.id] = nil
+    if not next(bucket) then
+      state.grid[home.cell] = nil
+    end
+  end
+  home.cell = nil
+end
+
+function hive.track(state, home)
+  if not state.grid then
+    return
+  end
+  local slot = key(cell(home.nest.position))
+  if home.cell == slot then
+    return
+  end
+  hive.remove(state, home)
+  local bucket = state.grid[slot] or {}
+  state.grid[slot] = bucket
+  bucket[home.id] = true
+  home.cell = slot
+end
+
+local function index(state)
+  if state.grid or #state.order < 16 then
+    return
+  end
+  state.grid = {}
+  for _, id in ipairs(state.order) do
+    local home = state.homes[id]
+    if home.nest.valid then
+      hive.track(state, home)
+    end
+  end
+end
+
 function hive.neighbours(state, home, eligible, tick)
   local nest, list, distances = home.nest, {}, {}
   local limit = state.options and state.options.hive and 3 or 1
   local origin = nest.position
-  for _, id in ipairs(state.order) do
+  local function consider(id)
     local other = state.homes[id]
     local peer = other.nest
     if peer ~= nest and peer.valid and (not eligible or eligible(other, tick)) then
@@ -33,6 +80,24 @@ function hive.neighbours(state, home, eligible, tick)
         and peer.force == nest.force
       then
         insert(list, distances, other, distance, limit)
+      end
+    end
+  end
+  index(state)
+  if not state.grid then
+    for _, id in ipairs(state.order) do
+      consider(id)
+    end
+    return list
+  end
+  local cx, cy = cell(origin)
+  for x = cx - 1, cx + 1 do
+    for y = cy - 1, cy + 1 do
+      local bucket = state.grid[key(x, y)]
+      if bucket then
+        for id in pairs(bucket) do
+          consider(id)
+        end
       end
     end
   end
@@ -95,22 +160,31 @@ function hive.expire(home, options, tick)
   end
 end
 
-function hive.covered(state, home, point)
-  if not state.options.hive then
-    return false
-  end
+function hive.sectors(state, home)
+  local sectors
   for _, job in ipairs(state.jobs) do
     if
       job.role == "scout"
       and job.phase == "out"
       and job.sector
-      and D.distance(point, job.sector) <= 16 ^ 2
       and job.nest.valid
       and job.nest.surface == home.nest.surface
       and job.nest.force == home.nest.force
       and D.distance(job.nest.position, home.nest.position) <= D.relay_radius ^ 2
     then
-      return true
+      sectors = sectors or {}
+      sectors[#sectors + 1] = job.sector
+    end
+  end
+  return sectors
+end
+
+function hive.covered(sectors, point)
+  if sectors then
+    for _, sector in ipairs(sectors) do
+      if D.distance(point, sector) <= 16 ^ 2 then
+        return true
+      end
     end
   end
   return false

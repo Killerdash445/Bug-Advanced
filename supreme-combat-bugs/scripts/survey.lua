@@ -67,7 +67,7 @@ end
 function survey.destination(state, home, tick)
   local options = state.options
   local record = lead(home, options, tick)
-  if not record or hive.covered(state, home, record.point) then
+  if not record or options.hive and hive.covered(hive.sectors(state, home), record.point) then
     return
   end
   local origin, p = home.nest.position, record.point

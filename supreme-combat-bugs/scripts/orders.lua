@@ -43,7 +43,7 @@ function orders.blocked(unit, nest, state)
   end
 end
 
-function orders.gather(home, state, reserve, raid)
+function orders.gather(home, state, reserve, raid, scan)
   local nest = home.nest
   local found = {}
   local list = state.catalog or vanilla
@@ -58,16 +58,21 @@ function orders.gather(home, state, reserve, raid)
   if not list.accepts[nest.name] or #units == 0 then
     return found
   end
-  for _, unit in
-    ipairs(nest.surface.find_entities_filtered({
+  local nearby = scan and scan.nest == nest and scan.units
+  if not nearby then
+    nearby = nest.surface.find_entities_filtered({
       position = nest.position,
       radius = D.home_radius,
       force = nest.force,
       name = units,
       limit = 40,
-    }))
-  do
-    if not orders.blocked(unit, nest, state) then
+    })
+    if scan then
+      scan.nest, scan.units = nest, nearby
+    end
+  end
+  for _, unit in ipairs(nearby) do
+    if unit.valid and not orders.blocked(unit, nest, state) then
       found[#found + 1] = unit
       if
         not raid
@@ -77,7 +82,7 @@ function orders.gather(home, state, reserve, raid)
       then
         break
       end
-    elseif raid and unit.commandable and unit.commandable.parent_group then
+    elseif raid and unit.valid and unit.commandable and unit.commandable.parent_group then
       local group = unit.commandable.parent_group
       local command = group.command
       if

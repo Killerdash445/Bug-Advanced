@@ -78,18 +78,44 @@ local function choose(unit, path, home, tick, options)
   return best, side
 end
 
+local route_limit = 4
+
+local function shared_route(routes, job, home, tick)
+  local unit, path = job.unit, job.path
+  local p, name = unit.position, unit.name
+  local report = home.reports[#home.reports]
+  for i = #routes, 1, -1 do
+    local hint = routes[i]
+    if
+      tick < hint.expires
+      and hint.name == name
+      and hint.home == home.id
+      and hint.phase == job.phase
+      and hint.finish.x == path.finish.x
+      and hint.finish.y == path.finish.y
+      and hint.report == (report and report.seen)
+      and hint.signal == (home.signal and home.signal.seen)
+      and (not path.side or hint.side == path.side)
+      and D.distance(p, hint.start) < 5 ^ 2
+      and (
+        path.radius == hint.radius
+        or D.distance(p, path.finish) >= (9 + math.max(path.radius, hint.radius)) ^ 2
+      )
+    then
+      return hint
+    end
+  end
+end
+
 local function sample(state, job, home, tick, party)
   local path, unit = job.path, job.unit
-  local cache = party and party.route
-  if
-    cache
-    and tick < cache.expires
-    and cache.name == unit.name
-    and cache.finish == path.finish
-    and D.distance(unit.position, cache.start) < 5 ^ 2
-  then
-    path.side = cache.side
-    return cache.turn
+  local routes = party and party.route
+  if routes and path.attempts == 0 then
+    local hint = shared_route(routes, job, home, tick)
+    if hint then
+      path.side = hint.side
+      return hint.turn
+    end
   end
   if state.probes <= 0 then
     return
@@ -97,13 +123,26 @@ local function sample(state, job, home, tick, party)
   state.probes = state.probes - 1
   local turn, side = choose(unit, path, home, tick, state.options)
   path.side = side or path.side
-  if party then
-    party.route = {
+  if party and path.attempts == 0 then
+    if not routes or routes.name then
+      routes = {}
+      party.route = routes
+    end
+    if #routes == route_limit then
+      table.remove(routes, 1)
+    end
+    local report = home.reports[#home.reports]
+    routes[#routes + 1] = {
       name = unit.name,
+      home = home.id,
+      phase = job.phase,
+      radius = path.radius,
       start = unit.position,
       finish = path.finish,
+      report = report and report.seen,
+      signal = home.signal and home.signal.seen,
       turn = turn,
-      side = side,
+      side = path.side,
       expires = tick + 90,
     }
   end
@@ -201,6 +240,9 @@ local function watch(state, job, home, tick, party)
   local radius = path.turn and 2 or path.radius
   local ahead = hazards.crossing(patches, p, job.goal, radius)
   if ahead then
+    if party then
+      party.route = nil
+    end
     bypass(job, home, tick, state.options, patches, ahead, radius)
   end
 end

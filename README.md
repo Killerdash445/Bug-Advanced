@@ -129,6 +129,11 @@ mission ends. Recovery then applies to the participating nests and nearby target
 | Active scouts and patrols | 12 | 1–32 | Shared across surfaces, including guards and return trips. |
 | Route checks per 10 ticks | 3 | 1–8 | Shared checks for scouting, raids, hazards and combat positioning. |
 
+Nearby fighters from the same nest can reuse a short route when their unit type and
+destination match. A stalled fighter still tries its own detour. When raids use up
+the route budget, waiting scouts and patrols take turns getting a check. On busy
+surfaces, the mod scans fewer map chunks at a time after finding the first nest.
+
 For a busy save, lower **Active scouts and patrols** first. Existing trips can finish.
 Reduce **Route checks per 10 ticks** to limit collision checks. A smaller budget can delay
 a detour. Bugs continue walking between checks.
@@ -165,7 +170,11 @@ start on. They use the existing mission limits and leave raid size and aggressio
 | Map switch | What you’ll see |
 | --- | --- |
 | **Hive intelligence** | With **Share local reports**, the nearest nest within 96 tiles can receive a detailed report at least ten game seconds after delivery. Up to two others get a warning. A warning alone cannot launch a raid. |
-| **Advanced scouting** | With **Send scouts**, a scout can make up to two short passes along a wall. One neighbour can investigate a warning from another angle on a normal scouting trip. The scout must make it home. |
+| **Advanced scouting** | With **Send scouts**, a scout can make up to two short passes along a wall. It can remember a damaged section after walking past it. One neighbour can investigate a warning from another angle. |
+
+**Repair gaps before the raiders arrive.** A scout that sees the repair updates its
+report. A turret sighting takes priority over wall damage. The scout still has to make
+it home, and the nest uses the time of the sighting to judge how old it is.
 
 At **100% aggression**, advanced scouts recheck sightings once they’re a game minute old
 before an automatic raid can rely on them again. Lower aggression allows extra time for

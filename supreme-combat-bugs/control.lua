@@ -1,6 +1,7 @@
 local admin = require("scripts.admin")
 local catalog = require("scripts.catalog")
 local D = require("scripts.decisions")
+local hive = require("scripts.hive")
 local intel = require("scripts.intelligence")
 local missions = require("scripts.missions")
 local raids = require("scripts.raids")
@@ -203,6 +204,7 @@ local function register(state, nest, tick)
   }
   state.homes[id] = home
   state.order[#state.order + 1] = id
+  hive.track(state, home)
   return home
 end
 
@@ -235,14 +237,15 @@ local function notice(nest, alarm)
   end
 end
 
-local function discover(state, surface, tick)
+local function discover(state, surface, tick, chunks)
   if state.discovered then
     return
   end
   if not state.chunks then
     state.chunks = surface.get_chunks()
   end
-  for _ = 1, D.discovery_batch do
+  local batch = #state.order == 0 and D.discovery_batch or chunks
+  for _ = 1, batch do
     local chunk = state.chunks.valid and state.chunks()
     if not chunk then
       state.chunks, state.discovered = nil, true
@@ -275,8 +278,11 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
     return
   end
   state.home_cursor = index + 1
-  intel.expire(home, state.options, tick)
-  if state.options.sharing then
+  hive.track(state, home)
+  if home.reports[1] or home.losses or home.lessons or home.signal or home.defending then
+    intel.expire(home, state.options, tick)
+  end
+  if state.options.sharing and (home.pending or home.pending_lesson) then
     intel.share(state, home, tick)
   end
   local capacity = state.options.cap - other_jobs
@@ -295,13 +301,14 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
   if home.active or home.raid or tick < home.due or tick < (home.defending or 0) then
     return
   end
-  if launch and raids.automatic(state, home, tick) then
+  local scan = launch and home.reports[1] and {}
+  if scan and raids.automatic(state, home, tick, scan) then
     return
   end
   home.waiting = nil
   if #state.jobs < capacity then
     home.due = tick + 600
-    missions.dispatch(state, home, tick, state.options)
+    missions.dispatch(state, home, tick, state.options, nil, scan)
     if home.active then
       home.protected_until = math.max(home.protected_until, tick + 3600)
     end

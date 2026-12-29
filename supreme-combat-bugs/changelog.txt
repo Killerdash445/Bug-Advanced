@@ -6,6 +6,13 @@ Date: 2026-12-29
     - Advanced scouting lets automatic scouts follow a wall for up to two short passes and revisit old sightings from another angle. Automatic raids require sightings newer than one game minute at standard aggression. Lower aggression allows extra time between trips.
     - Level 5 nests learn from repairs, guarded approaches, costly failures and breaches. With Advanced scouting, they require a fresh local sighting before retrying a guarded, repeatedly failed or repaired target.
     - When a neighbour lacks spare defenders, a nearby nest can provide a guard while another stays ready to defend.
+  Bugfixes:
+    - A perimeter scout remembers a damaged wall after walking past it. Seeing the repair or finding a turret takes priority over the older sighting.
+  Optimizations:
+    - Quiet nests skip route scoring until pollution, an alarm, recent contact or a request to verify a warning gives them a reason to investigate.
+    - Reuse local searches during recruitment. Recheck unit eligibility and reservations before assigning duties.
+    - Keep up to four short route hints per raid so mixed groups and flanks can share suitable paths. Stalls and detected hazards clear the hints.
+    - Locate neighbours by region on crowded surfaces. Give waiting scouts and patrols a turn when route checks run out and spread background discovery over more ticks during combat.
   Compatibility:
     - Both new Map settings start enabled at level 4 or higher. Existing saves keep intelligence, aggression, active orders, garrisons and cooldowns. No new dependencies.
 ---------------------------------------------------------------------------------------------------

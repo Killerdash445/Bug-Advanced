@@ -8,8 +8,8 @@ local requests = require("scripts.requests")
 local survey = require("scripts.survey")
 local missions = {}
 
-local function recruit(home, state, reserve, guard)
-  local units = orders.gather(home, state, reserve)
+local function recruit(home, state, reserve, guard, scan)
+  local units = orders.gather(home, state, reserve, false, scan)
   if #units > reserve then
     local list = state.catalog
     if list and list.adaptive then
@@ -69,35 +69,40 @@ local function bearing_to(origin, point)
   return best
 end
 
-function missions.dispatch(state, home, tick, options, request)
+function missions.dispatch(state, home, tick, options, request, scan)
   local patrol = not request and options.patrol and (home.patrol_next or not options.scout)
   local radius = missions.range(options, patrol)
-  local point, bearing, pollution, lead
+  local point, bearing, lead
   if request then
     point = request.point
     bearing = bearing_to(home.nest.position, point)
   else
-    point, bearing, pollution = intel.route(home, patrol, radius, tick, options, state)
     if not patrol and options.survey then
-      local alternate, record = survey.destination(state, home, tick)
-      if alternate then
-        point, lead = alternate, record
+      point, lead = survey.destination(state, home, tick)
+      if point then
         bearing = bearing_to(home.nest.position, point)
       end
     end
+    local awake, samples
     if
-      not point
-      or (
-        pollution < D.policy(options).pollution
-        and not (lead and lead == home.signal)
-        and tick >= home.alarm
-        and tick >= (home.contact_until or 0)
-      )
+      tick >= home.alarm
+      and tick >= (home.contact_until or 0)
+      and not (point and lead == home.signal)
     then
+      awake, samples = intel.pollution(home, radius, D.policy(options).pollution)
+      if not awake then
+        return
+      end
+    end
+    if not point then
+      lead = nil
+      point, bearing = intel.route(home, patrol, radius, tick, options, state, samples)
+    end
+    if not point then
       return
     end
   end
-  local unit = recruit(home, state, options.reserve)
+  local unit = recruit(home, state, options.reserve, false, scan)
   if not unit then
     return
   end

@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local hive = require("scripts.hive")
 local species = require("scripts.catalog")
 local S = require("scripts.strategy")
 local missions = require("scripts.missions")
@@ -46,7 +47,7 @@ function worlds.pause(state, tick)
   end
   state.distress = nil
   state.scout_result = nil
-  state.homes, state.order = {}, {}
+  state.homes, state.order, state.grid = {}, {}, nil
   state.chunks, state.discovered, state.paused = nil, false, true
 end
 
@@ -58,6 +59,7 @@ end
 
 function worlds.remove_home(state, index)
   local id = table.remove(state.order, index)
+  hive.remove(state, state.homes[id])
   state.homes[id] = nil
   if state.distress == id then
     state.distress = nil
@@ -207,17 +209,44 @@ local function choose(cursor, field)
   end
 end
 
-local function review_jobs(tick, budget, completed)
+local function priority_slot(start, tick, scarce)
+  local target = storage.route_slot
+  if not target or scarce and tick < (storage.route_due or 0) then
+    return
+  end
+  local list, before = storage.worlds, 0
+  for i = 1, start - 1 do
+    before = before + #list[i].jobs
+  end
+  local position = 0
+  for offset = 0, #list - 1 do
+    local state = list[(start + offset - 1) % #list + 1]
+    if offset + start == #list + 1 then
+      before = 0
+    end
+    local count = #state.jobs
+    if target > before and target <= before + count then
+      local slot = position + (target - before - state.job_cursor) % count + 1
+      return slot <= D.job_batch and slot or nil
+    end
+    position, before = position + count, before + count
+  end
+  storage.route_slot = 1
+end
+
+local function review_jobs(tick, budget, completed, start, slot)
   local remaining = D.job_batch
   local list = storage.worlds
-  local start = ((storage.job_world or 1) - 1) % #list + 1
   for offset = 0, #list - 1 do
     local index = (start + offset - 1) % #list + 1
     local state = list[index]
     if #state.jobs > 0 then
       state.probes = budget
       local count = math.min(#state.jobs, remaining)
-      for _ = 1, count do
+      for n = 1, count do
+        if slot == D.job_batch - remaining + n then
+          state.probes = state.probes + 1
+        end
         local i = (state.job_cursor - 1) % #state.jobs + 1
         local job = state.jobs[i]
         if missions.step(state, job, tick, state.options) then
@@ -237,7 +266,7 @@ local function review_jobs(tick, budget, completed)
       end
     end
   end
-  return budget
+  return budget, D.job_batch - remaining
 end
 
 function worlds.capacity(source)
@@ -257,19 +286,35 @@ function worlds.update(tick, budget, discover, inspect, completed)
     worlds.expire(tick)
   end
   local party = choose("raid_world", "raids")
+  local start = ((storage.job_world or 1) - 1) % #storage.worlds + 1
+  local slot = priority_slot(start, tick, party and budget == 1)
+  local reserved = slot and 1 or 0
   if party then
-    party.probes = budget
+    party.probes = budget - (storage.raid_exhausted and reserved or 0)
     raids.update(party, party.surface, tick)
-    budget = party.probes
+    budget = party.probes + (storage.raid_exhausted and reserved or 0)
   end
-  budget = review_jobs(tick, budget, completed)
+  storage.raid_exhausted = budget == 0
+  if budget == 0 then
+    slot, reserved = nil, 0
+  end
+  local available, reviewed = review_jobs(tick, budget - reserved, completed, start, slot)
+  if available > 0 or reviewed == 0 then
+    storage.route_slot = nil
+  elseif slot then
+    storage.route_slot = storage.route_slot + 1
+    storage.route_due = tick + D.interval * 5
+  else
+    storage.route_slot = storage.route_slot or 1
+  end
   local scan = choose("scan_world")
   if scan then
-    discover(scan, scan.surface, tick)
+    local chunks = math.max(1, D.discovery_batch - math.floor(reviewed / 2) - (party and 1 or 0))
+    discover(scan, scan.surface, tick, chunks)
   end
   local source = choose("home_world", "order")
   if source then
-    source.probes = budget
+    source.probes = available
     inspect(source, source.surface, tick, worlds.capacity(source))
   end
 end
