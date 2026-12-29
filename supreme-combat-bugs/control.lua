@@ -1,6 +1,7 @@
 local admin = require("scripts.admin")
 local catalog = require("scripts.catalog")
 local D = require("scripts.decisions")
+local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local intel = require("scripts.intelligence")
 local missions = require("scripts.missions")
@@ -9,14 +10,14 @@ local S = require("scripts.strategy")
 local species = require("scripts.species")
 local worlds = require("scripts.worlds")
 
-local function options(surface)
+local function options(surface, source)
   local s = settings.global
   local level = s["scb-intelligence-level"].value
   local automatic = level > 0 and s["scb-evolution"].value
   local scaling = s["scb-aggression-scaling"].value
   local factor
   if surface and (automatic or scaling) then
-    factor = game.forces.enemy.get_evolution_factor(surface)
+    factor = game.forces[source].get_evolution_factor(surface)
   end
   if automatic and factor then
     level = D.level(factor, s["scb-minimum-level"].value, s["scb-maximum-level"].value)
@@ -75,7 +76,7 @@ end
 
 local function refresh(state, surface, tick)
   local old = state.options
-  local current = options(surface)
+  local current = options(surface, state.source)
   state.options = current
   if not current.assistance then
     state.distress = nil
@@ -119,7 +120,13 @@ local function configure(rebuild)
       )
     end
   end
-  worlds.configure(primary, selected, storage.catalog, refresh, game.tick)
+  storage.factions = factions.build(
+    settings_map["scb-ai-forces"].value,
+    settings_map["scb-enemy-all-targets"].value,
+    game.forces
+  )
+  storage.recheck_forces = nil
+  worlds.configure(primary, selected, storage.catalog, refresh, game.tick, storage.factions.list)
 end
 
 local function initialise()
@@ -165,6 +172,9 @@ local function initialise()
   if state.version == 7 then
     state.version = 8
   end
+  if state.version == 8 then
+    state.version = 9
+  end
   storage.worlds = storage.worlds or {}
   storage.histories = storage.histories or {}
   storage.reservation_check = species.check_api(script.active_mods["bug-api"], remote)
@@ -174,16 +184,12 @@ local function initialise()
   configure(true)
 end
 
-local function hostile()
-  local enemy, player = game.forces.enemy, game.forces.player
-  return enemy.is_enemy(player)
-    and player.is_enemy(enemy)
-    and not enemy.get_friend(player)
-    and not player.get_friend(enemy)
+local function hostile(state)
+  return not storage.recheck_forces and factions.hostile(state)
 end
 
 local function register(state, nest, tick)
-  if not nest.valid or nest.force.name ~= "enemy" or not state.catalog.accepts[nest.name] then
+  if not nest.valid or nest.force.name ~= state.source or not state.catalog.accepts[nest.name] then
     return
   end
   local id = nest.unit_number
@@ -208,22 +214,25 @@ local function register(state, nest, tick)
   return home
 end
 
-local function notice(nest, alarm)
+local function notice(nest, attacker)
   if not nest or not nest.valid or not storage.worlds then
     return
   end
-  local state = worlds.find(nest.surface)
+  local state = worlds.find(nest.surface, nest.force.name)
   if not state or state.paused or state.options.level == 0 then
     return
   end
-  if not alarm and state.homes[nest.unit_number] then
+  if not attacker and state.homes[nest.unit_number] then
     return
   end
-  if nest.surface.peaceful_mode or not hostile() then
+  if nest.surface.peaceful_mode or not hostile(state) then
+    return
+  end
+  if attacker and not factions.opponent(state, attacker) then
     return
   end
   local home = register(state, nest, game.tick)
-  if home and alarm then
+  if home and attacker then
     home.alarm = game.tick + 1800
     home.patrol_next = true
     if
@@ -256,7 +265,7 @@ local function discover(state, surface, tick, chunks)
         ipairs(surface.find_entities_filtered({
           area = chunk.area,
           name = state.catalog.nests,
-          force = "enemy",
+          force = state.source,
           limit = 12,
         }))
       do
@@ -273,7 +282,7 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
   local index = (state.home_cursor - 1) % #state.order + 1
   local home = state.homes[state.order[index]]
   local nest = home.nest
-  if not nest.valid or nest.surface ~= surface or nest.force.name ~= "enemy" then
+  if not nest.valid or nest.surface ~= surface or nest.force.name ~= state.source then
     worlds.remove_home(state, index)
     return
   end
@@ -293,7 +302,7 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
       tick < defended.alarm
       and defended.nest.valid
       and defended.nest.surface == surface
-      and defended.nest.force.name == "enemy"
+      and defended.nest.force.name == state.source
     then
       missions.assist(state, defended, tick)
     end
@@ -319,13 +328,17 @@ end
 
 local function update(event)
   local tick = event.tick
-  local can_attack = storage.reservation_check ~= false and hostile()
+  if storage.recheck_forces then
+    configure()
+  end
+  local can_attack = storage.reservation_check ~= false
   local budget
   for _, state in ipairs(storage.worlds) do
     local config = state.options
     local surface = state.surface
     if
       not can_attack
+      or not hostile(state)
       or #state.catalog.units == 0
       or #state.catalog.nests == 0
       or config.level == 0
@@ -380,8 +393,8 @@ script.on_event(defines.events.on_biter_base_built, function(event)
 end)
 
 script.on_event(defines.events.on_entity_damaged, function(event)
-  if event.force == game.forces.player then
-    notice(event.entity, true)
+  if event.force then
+    notice(event.entity, event.force)
   end
 end, { { filter = "type", type = "unit-spawner" } })
 
@@ -391,12 +404,7 @@ script.on_event(
     if not storage.worlds then
       return
     end
-    local state = worlds.find(game.surfaces[event.surface_index])
-    if state then
-      worlds.pause(state, event.tick)
-      state.fronts = {}
-    end
-    storage.histories[event.surface_index] = nil
+    worlds.clear(game.surfaces[event.surface_index], event.tick)
   end
 )
 
@@ -412,11 +420,27 @@ script.on_event({
   end
 end)
 
-script.on_event(
-  { defines.events.on_player_removed, defines.events.on_player_changed_force },
-  function(event)
-    if storage.recon and storage.recon.alerts then
+script.on_event(defines.events.on_forces_merging, function(event)
+  if storage.worlds then
+    worlds.remove_force(event.source.name, event.tick)
+    storage.recheck_forces = true
+  end
+end)
+
+script.on_event({
+  defines.events.on_force_created,
+  defines.events.on_forces_merged,
+  defines.events.on_force_reset,
+  defines.events.on_force_cease_fire_changed,
+  defines.events.on_force_friends_changed,
+  defines.events.on_player_created,
+  defines.events.on_player_removed,
+  defines.events.on_player_changed_force,
+}, function(event)
+  if storage.recon then
+    storage.recheck_forces = true
+    if event.player_index then
       storage.recon.alerts[event.player_index] = nil
     end
   end
-)
+end)

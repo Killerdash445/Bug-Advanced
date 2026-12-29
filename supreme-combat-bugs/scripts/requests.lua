@@ -51,7 +51,7 @@ function requests.parse(input, player)
     return
   end
   local action, arg = input:match("^%s*(%S*)%s*(.-)%s*$")
-  if (action == "compatibility" or action == "inspect") and arg == "" then
+  if (action == "compatibility" or action == "inspect" or action == "factions") and arg == "" then
     return { action = action, diagnostic = true }
   end
   if action == "species" then
@@ -62,13 +62,21 @@ function requests.parse(input, player)
     end
     return
   end
+  local source
+  local before, name = (" " .. arg):match("^(.-)%s+force=(.*)$")
+  if before then
+    if name == "" or name:find("=") then
+      return
+    end
+    arg, source = before:match("^%s*(.-)%s*$"), name
+  end
   if action == "status" or action == "recall" then
-    return { action = action, surface = arg }
+    return { action = action, surface = arg, source = source }
   end
   if action ~= "raid" and action ~= "scout" then
     return
   end
-  local request = { action = action, scout = action == "scout", surface = "" }
+  local request = { action = action, scout = action == "scout", surface = "", source = source }
   local start = arg:find("%S*=")
   if start then
     if not options(request, arg:sub(start)) then

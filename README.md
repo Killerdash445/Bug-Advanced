@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.5.5</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.0</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -22,6 +22,7 @@
   <a href="#how-raids-work">Raids</a> &nbsp;·&nbsp;
   <a href="#admin-commands">Admin commands</a> &nbsp;·&nbsp;
   <a href="#choose-which-bugs-to-manage">Modded species</a> &nbsp;·&nbsp;
+  <a href="#ai-teams">AI teams</a> &nbsp;·&nbsp;
   <a href="#compatibility">Compatibility</a> &nbsp;·&nbsp;
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -36,7 +37,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.5.5.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.6.0.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **100% aggression**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
@@ -44,7 +45,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 
 | Tab | What you control | When it applies |
 | --- | --- | --- |
-| **Map** | Intelligence, aggression, raids, movement, [species](#choose-which-bugs-to-manage), surfaces and server limits | During play, shared across the save |
+| **Map** | Intelligence, aggression, raids, movement, [species](#choose-which-bugs-to-manage), [AI teams](#ai-teams), surfaces and server limits | During play, shared across the save |
 | **Per player** | **Enemy sightings** → Off, Scouts only, or Scouts and patrols | Your own alerts, off by default |
 | **Startup** | [Wall cover](#how-cover-works), weapons, acid pools and [combat stats](#combat-settings) | After restarting Factorio, across teams and surfaces |
 
@@ -67,8 +68,8 @@ the previous one. Individual switches let you turn off tactics you don't want.
 | **4** | Scouts can follow walls and check a neighbour’s warning. Nests can raid together, send reinforcements and lend a guard. |
 | **5** | Nests remember repairs, defended routes, losses and breaches. They can send a scout back before risking another raid. |
 
-**Scale with evolution** is off by default. Turn it on to select the level separately on
-each surface. The level starts at 1 and rises at **20%, 40%, 60% and 80%** enemy evolution.
+**Scale with evolution** is off by default. Turn it on to select the level separately for
+each team and surface. The level starts at 1 and rises at **20%, 40%, 60% and 80%** evolution.
 Automatic minimum and maximum constrain the result. A manual **0** always takes priority.
 This setting reads evolution without changing it.
 
@@ -284,7 +285,9 @@ and recovery timers again. Your team and admin access must still match when it r
 | Check the active detection mode and prototype counts | `/bug-advanced compatibility` |
 | List eligible units and roles, eight per page | `/bug-advanced species` or `/bug-advanced species 2` |
 | See why a candidate was skipped | `/bug-advanced species ignored` or `/bug-advanced species ignored 2` |
-| Check a visible unit or nest under your cursor in game | `/bug-advanced inspect` |
+| Check the species and owning team of a visible unit or nest under your cursor | `/bug-advanced inspect` |
+| List configured teams, hostile targets and skipped entries | `/bug-advanced factions` |
+| Check a separate AI team's mission | `/bug-advanced status force=red-hive` |
 | Recall the manual party and cancel a pending attack | `/bug-advanced recall` |
 | Show the in-game command guide | `/bug-advanced help` |
 
@@ -294,15 +297,22 @@ surface is your physical surface in-game or Nauvis on the server. Add a configur
 surface name after coordinates, `status` or `recall`. Marks must be on generated terrain
 and, for players, charted by their team.
 
-**Combine options.** Put them after the location in any order. A raid using an
-existing report also accepts `size` and `focus` without a location.
+**Choose a team.** Commands use `enemy` by default. To select [another managed team](#ai-teams),
+put `force=name` **last** on `scout`, `raid`, `status` or `recall`. For example, if a mod
+created `red-hive`, try `/bug-advanced scout here then=raid force=red-hive` on a test save.
+Use `/bug-advanced recall force=red-hive` to bring that party back. Only one manual
+mission can run on a surface at a time.
+
+**Combine options.** Put the following options after the location in any order, before
+`force=name`. A raid using an existing report also accepts `size` and `focus` without a location.
 
 - `then=raid` uses only this scout’s report. A standalone scout can still inform
   automatic raids when those are enabled.
 - `size=2` through `size=8` sets a maximum for the whole raid, including reinforcements.
   Stay within the active pressure preset. The default **Standard** allows four.
 - `focus=wall` includes gates. `focus=industry` looks for facilities such as drills,
-  furnaces and radars. `focus=turret` requires level 3 or higher and **Prioritise
+  furnaces and radars, plus rival nests for teams with wider targeting.
+  `focus=turret` requires level 3 or higher and **Prioritise
   infrastructure**. Focus restricts the first target. Normal safety checks and
   follow-up tactics still apply.
 
@@ -371,12 +381,39 @@ prototypes with `scb_ignore` or `cmo_ignore`.
 
 </details>
 
+## AI teams
+
+**Using Toxic or Explosive Biters?** In **Settings → Mod settings → Map → Bug Advanced**,
+enable **Coverage · Include supported modded bugs**. If the bugs belong to `enemy`,
+leave **Additional AI teams** blank. The species and its owning team are separate choices.
+
+For a mod that creates its own AI team, use these steps.
+
+1. Hover a visible unit or nest and run `/bug-advanced inspect` as an admin. Check the
+   owning force name and [species eligibility](#choose-which-bugs-to-manage).
+2. Enter the exact force names in **Coverage · Additional AI teams**, separated by commas.
+   For example, `red-hive, blue-hive` works only if your save has teams with those names.
+   Use up to 12 names and 512 bytes in total.
+3. Run `/bug-advanced factions` to check each team's first eight hostile targets.
+   Missing teams wait until created. Bug Advanced skips `player`, `neutral` and
+   additional teams with any players, including offline players.
+
+Each extra team can target any mutually hostile team, including rival nests. To give
+`enemy` the same reach, enable **Coverage · Let enemy target all hostile teams**.
+Otherwise `enemy` targets only `player`. A team always ignores itself and `neutral`.
+Friendship or a ceasefire in either direction blocks targeting. Bug Advanced never
+creates teams or changes diplomacy.
+
+Teams keep separate reports, recovery timers and evolution scaling on each surface.
+They share the save's active mission limits and route budget. When a team loses a valid
+opponent, it drops its current missions and scouts again to avoid using outdated reports.
+Removing a team from the list releases its managed bugs. Factorio and other mods can
+still issue their own orders.
+
 ## Compatibility
 
 **Bug Advanced runs on its own.** On multiplayer servers, match mod versions and startup
-settings across all clients. The AI directs the built-in `enemy` force against `player`.
-Peaceful mode pauses missions on that surface. Friendship or a ceasefire in either
-direction stops missions against the player force.
+settings across all clients. Peaceful mode pauses missions on that surface.
 
 | Optional mod | How they work together |
 | --- | --- |
@@ -477,7 +514,8 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
-- **Upgrading to 1.5.5** — Existing levels and aggression settings carry over. The new
+- **Upgrading to 1.6.0** — Existing saves keep the original `enemy` against `player` pairing. The two new [team settings](#ai-teams) start blank and off. Existing species settings, orders and cooldowns carry over.
+- **Upgrading from before 1.5.5** — Existing levels and aggression settings carry over. The new
   switches take effect at level 4 or 5 when their prerequisites are enabled. Turn off
   **Hive intelligence** to keep sharing limited to one neighbour. Turn off **Advanced
   scouting** to keep the earlier scout sweep and report timing.

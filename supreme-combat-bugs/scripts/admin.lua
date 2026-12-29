@@ -20,7 +20,7 @@ local function available(state, hostile, request)
   if storage.reservation_check == false then
     return "reservations"
   end
-  if state.surface.peaceful_mode or not hostile() then
+  if state.surface.peaceful_mode or not hostile(state) then
     return "peaceful"
   end
   if request.scout and (not options.scout or options.level == 0) then
@@ -47,7 +47,7 @@ local function candidates(state, point, tick, radius)
     if
       nest.valid
       and nest.surface == state.surface
-      and nest.force.name == "enemy"
+      and nest.force.name == (state.source or "enemy")
       and state.catalog.accepts[nest.name]
       and raids.ready(home, tick, state.options, point)
     then
@@ -212,9 +212,9 @@ local function run(event, player, hostile)
   if request.surface ~= "" then
     surface = game.surfaces[request.surface]
   end
-  local state = surface and surface.valid and worlds.find(surface)
+  local state = surface and surface.valid and worlds.find(surface, request.source)
   if not state then
-    return text("surface")
+    return text(request.source and "faction" or "surface")
   end
   local operation, scout = current(state)
   local stage = operation and phase(operation, scout)
@@ -235,7 +235,7 @@ local function run(event, player, hostile)
       text(stage or recent or blocked or "none"),
       count,
       state.options.limits.fronts,
-      surface.name,
+      request.source and (surface.name .. " · " .. request.source) or surface.name,
       state.options.level,
       policy.percent,
       text(policy.scaled and "scaled" or "fixed")
@@ -243,6 +243,11 @@ local function run(event, player, hostile)
   end
   if blocked or operation then
     return text(blocked or "busy")
+  end
+  for _, other_state in ipairs(storage.worlds) do
+    if other_state ~= state and other_state.surface == surface and current(other_state) then
+      return text("other-mission", other_state.source)
+    end
   end
   if (not request.scout or request.chain) and not room then
     return text("limit")

@@ -96,6 +96,8 @@ data:extend({
   names("exclude-nests", "a75"),
   switch("log-species", "a76", "runtime-global", false),
   names("extra-surfaces", "a8"),
+  names("ai-forces", "a81"),
+  switch("enemy-all-targets", "a82", "runtime-global", false),
 
   switch("scouts", "b1"),
   number("scout-range", "b2", 64, 32, 128),

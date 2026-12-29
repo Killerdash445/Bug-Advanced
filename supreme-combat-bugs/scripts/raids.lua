@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local factions = require("scripts.factions")
 local S = require("scripts.strategy")
 local intel = require("scripts.intelligence")
 local orders = require("scripts.orders")
@@ -29,6 +30,7 @@ local function recruit(home, state, reserve, cap, minimum, scan)
     if fitness >= 0.8 then
       members[#members + 1] = {
         id = unit.unit_number,
+        team = state.source,
         unit = unit,
         surface = unit.surface,
         nest = home.nest,
@@ -441,7 +443,7 @@ local function headcount(state, raid, tick)
       or not base
       or not member.nest.valid
       or base.nest ~= member.nest
-      or member.nest.force.name ~= "enemy"
+      or member.nest.force.name ~= (state.source or "enemy")
       or member.nest.surface ~= member.surface
     then
       if not member.unit.valid then
@@ -537,13 +539,14 @@ local function engage(state, raid, lead, power_sum, tick, count, strength)
   return true
 end
 
-local function review(raid, lead, strength, range, tick, count, options)
+local function review(state, raid, lead, strength, range, tick, count)
+  local options = state.options
   local damage = 0
   if raid.target then
     local target = raid.target
     if
       range > D.sight ^ 2
-      or target.force.name ~= "player"
+      or not factions.opponent(state, target.force)
       or target.surface ~= lead.surface
       or not target.destructible
       or D.distance(target.position, raid.objective.point) > 0.01
@@ -638,14 +641,15 @@ local function reinforce(state, home, raid, lead, tick, count)
   return tactics.receive(state, home, raid, tick)
 end
 
-local function partner_ready(peer, options, surface, tick)
+local function partner_ready(peer, state, tick)
+  local options = state.options
   return options.sharing
     and options.flanking
     and options.coordination
     and peer
     and peer.nest.valid
-    and peer.nest.force.name == "enemy"
-    and peer.nest.surface == surface
+    and peer.nest.force.name == (state.source or "enemy")
+    and peer.nest.surface == state.surface
     and tick >= peer.alarm
 end
 
@@ -658,7 +662,7 @@ local function donors_ready(state, donors, tick)
     if
       not home
       or not home.nest.valid
-      or home.nest.force.name ~= "enemy"
+      or home.nest.force.name ~= (state.source or "enemy")
       or home.nest.surface ~= state.surface
       or tick < home.alarm
     then
@@ -686,10 +690,10 @@ local function advance(state, raid, surface, tick)
     or not options.raids
     or not home
     or not nest.valid
-    or nest.force.name ~= "enemy"
+    or nest.force.name ~= (state.source or "enemy")
     or nest.surface ~= surface
     or tick < home.alarm
-    or (raid.partner and not partner_ready(peer, options, surface, tick))
+    or (raid.partner and not partner_ready(peer, state, tick))
     or (raid.front.donors and not donors_ready(state, raid.front.donors, tick))
     or (raid.front.gap and not options.openings)
     or (raid.front.inside and not raid.front.gap and not options.sieges)
@@ -699,7 +703,7 @@ local function advance(state, raid, surface, tick)
     raid.complete = true
     keep = range <= D.sight ^ 2 and exploit(state, raid, lead, strength, count, power_sum, tick)
   elseif keep then
-    local press, repaired = review(raid, lead, strength, range, tick, count, options)
+    local press, repaired = review(state, raid, lead, strength, range, tick, count)
     if not press then
       keep = false
       if

@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local species = require("scripts.catalog")
 local S = require("scripts.strategy")
@@ -29,9 +30,18 @@ function worlds.selected(primary, names, surfaces)
   return list
 end
 
-function worlds.find(surface)
+function worlds.find(surface, source)
+  source = source or "enemy"
+  if storage.by_surface then
+    local map = storage.by_surface[surface.index]
+    local state = map and map[source]
+    if state and state.surface == surface then
+      return state
+    end
+    return
+  end
   for _, state in ipairs(storage.worlds) do
-    if state.surface == surface then
+    if state.surface == surface and (state.source or "enemy") == source then
       return state
     end
   end
@@ -119,54 +129,96 @@ function worlds.expire(tick)
   end
 end
 
-function worlds.configure(primary, surfaces, catalog, refresh, tick)
-  local list, retained = {}, {}
+local function prepare(primary, surface, rule, tick)
+  local source = rule.name
+  local original = source == "enemy" and surface == primary
+  local state = original and storage.recon or worlds.find(surface, source)
+  if not state then
+    state = {
+      order = {},
+      homes = {},
+      jobs = {},
+      busy = {},
+      raids = {},
+      home_cursor = 1,
+      job_cursor = 1,
+      raid_cursor = 1,
+      replace = 1,
+    }
+  end
+  if state.surface and state.surface ~= surface then
+    worlds.pause(state, tick)
+    state.fronts = {}
+  elseif factions.lost(state.rule, rule) then
+    worlds.pause(state, tick)
+  end
+  local key = source == "enemy" and surface.index or surface.index .. ":" .. source
+  local history = storage.histories[key]
+  if not history or history.surface ~= surface then
+    history = { surface = surface, fronts = state.fronts or {}, source = source }
+    storage.histories[key] = history
+  end
+  history.active = true
+  state.surface, state.fronts = surface, history.fronts
+  state.source, state.rule = source, rule
+  state.alerts = storage.recon.alerts
+  return state
+end
+
+function worlds.configure(primary, surfaces, catalog, refresh, tick, rules)
+  local list, retained, lookup = {}, {}, {}
+  for _, history in pairs(storage.histories) do
+    history.active = false
+  end
   for _, surface in ipairs(surfaces) do
-    local state = surface == primary and storage.recon or worlds.find(surface)
-    if not state then
-      state = {
-        order = {},
-        homes = {},
-        jobs = {},
-        busy = {},
-        raids = {},
-        home_cursor = 1,
-        job_cursor = 1,
-        raid_cursor = 1,
-        replace = 1,
-      }
+    local map = {}
+    lookup[surface.index] = map
+    for _, rule in ipairs(rules or { { name = "enemy", targets = {}, allowed = {} } }) do
+      if not rule.reason then
+        local state = prepare(primary, surface, rule, tick)
+        revise_species(state, catalog, tick)
+        refresh(state, surface, tick)
+        map[rule.name] = state
+        retained[state] = true
+        list[#list + 1] = state
+      end
     end
-    if state.surface and state.surface ~= surface then
-      worlds.pause(state, tick)
-      state.fronts = {}
-    end
-    local index = surface.index
-    local history = storage.histories[index]
-    if not history or history.surface ~= surface then
-      history = { surface = surface, fronts = state.fronts or {} }
-      storage.histories[index] = history
-    end
-    history.active = true
-    state.surface, state.fronts = surface, history.fronts
-    state.alerts = storage.recon.alerts
-    revise_species(state, catalog, tick)
-    refresh(state, surface, tick)
-    retained[state] = true
-    list[#list + 1] = state
   end
   for _, state in ipairs(storage.worlds) do
     if not retained[state] then
       worlds.pause(state, tick)
-      if state.surface.valid then
-        local history = storage.histories[state.surface.index]
-        if history then
-          history.active = false
-        end
-      end
     end
   end
-  storage.worlds = list
+  storage.worlds, storage.by_surface = list, lookup
   worlds.expire(tick)
+end
+
+function worlds.remove_force(name, tick)
+  for _, state in ipairs(storage.worlds) do
+    if state.source == name then
+      worlds.pause(state, tick)
+      state.fronts = {}
+    end
+  end
+  for key, history in pairs(storage.histories) do
+    if history.source == name then
+      storage.histories[key] = nil
+    end
+  end
+end
+
+function worlds.clear(surface, tick)
+  for _, state in ipairs(storage.worlds) do
+    if state.surface == surface then
+      worlds.pause(state, tick)
+      state.fronts = {}
+    end
+  end
+  for key, history in pairs(storage.histories) do
+    if history.surface == surface then
+      storage.histories[key] = nil
+    end
+  end
 end
 
 local function can_replace(home, tick)

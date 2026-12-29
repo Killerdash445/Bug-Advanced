@@ -41,11 +41,29 @@ local function page(list, request)
   return result
 end
 
-local function reason(list, unit, state, hostile)
-  if unit.force ~= game.forces.enemy then
-    return "force"
+local function teams()
+  local config = storage.factions
+  local result = { "", label("teams") }
+  for _, rule in ipairs(config.list) do
+    local targets = table.concat(rule.targets, ", ", 1, math.min(#rule.targets, 8))
+    if #rule.targets > 8 then
+      targets = targets .. " …"
+    end
+    local status = rule.reason or #rule.targets == 0 and "peace"
+    result[#result + 1] = label("team", rule.name, status and label(status) or targets)
   end
+  if config.too_long or config.ignored > 0 then
+    result[#result + 1] = label(config.too_long and "long" or "limit")
+  end
+  return result
+end
+
+local function reason(list, unit, state, hostile)
   if not state then
+    local rule = storage.factions and storage.factions.by_name[unit.force.name]
+    if unit.force ~= game.forces.enemy and (not rule or rule.reason) then
+      return "force"
+    end
     return "surface"
   end
   if list.ignored[unit.name] then
@@ -58,7 +76,12 @@ local function reason(list, unit, state, hostile)
   if storage.reservation_check == false then
     return "unavailable"
   end
-  if state.paused or state.options.level == 0 or unit.surface.peaceful_mode or not hostile() then
+  if
+    state.paused
+    or state.options.level == 0
+    or unit.surface.peaceful_mode
+    or not hostile(state)
+  then
     return "paused"
   end
   if nest_type then
@@ -88,20 +111,23 @@ local function inspect(list, player, hostile)
   if not player.force.is_chunk_visible(unit.surface, chunk) then
     return label("select")
   end
-  local result = reason(list, unit, worlds.find(unit.surface), hostile)
+  local name = unit.force.name
+  local result = reason(list, unit, worlds.find(unit.surface, name), hostile)
   if unit.type == "unit-spawner" then
-    return label("inspect", unit.name, label("nest"), label(result))
+    return label("inspect", unit.name, label("nest"), label(result), name)
   end
   if not list.allowed[unit.name] or result == "force" then
-    return label("inspect", unit.name, label("outside"), label(result))
+    return label("inspect", unit.name, label("outside"), label(result), name)
   end
-  return label("inspect", unit.name, role(list, unit.name), label(result))
+  return label("inspect", unit.name, role(list, unit.name), label(result), name)
 end
 
 function diagnostics.run(request, player, hostile)
   local list = storage.catalog
   if request.action == "compatibility" then
     return summary(list)
+  elseif request.action == "factions" then
+    return teams()
   elseif request.action == "species" then
     return page(list, request)
   end

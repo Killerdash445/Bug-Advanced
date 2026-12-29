@@ -32,7 +32,7 @@ function orders.blocked(unit, nest, state)
     return "busy"
   end
   local ai = unit.commandable
-  if not ai or not nest or ai.spawner ~= nest then
+  if not ai or not nest or ai.spawner ~= nest or unit.force ~= nest.force then
     return "home"
   end
   if ai.parent_group or ai.distraction_command or not orders.resting(ai, nest) then
@@ -49,7 +49,7 @@ function orders.gather(home, state, reserve, raid, scan)
   local list = state.catalog or vanilla
   if
     not nest.valid
-    or nest.force.name ~= "enemy"
+    or nest.force.name ~= (state.source or "enemy")
     or state.surface and nest.surface ~= state.surface
   then
     return found
@@ -135,7 +135,7 @@ function orders.owns(job)
   if
     not unit.valid
     or not unit.active
-    or unit.force.name ~= "enemy"
+    or unit.force.name ~= (job.team or "enemy")
     or unit.surface ~= job.surface
   then
     return false

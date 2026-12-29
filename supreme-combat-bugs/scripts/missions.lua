@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local intel = require("scripts.intelligence")
 local orders = require("scripts.orders")
@@ -108,6 +109,7 @@ function missions.dispatch(state, home, tick, options, request, scan)
   end
   local job = {
     unit = unit,
+    team = state.source,
     id = unit.unit_number,
     home = home.id,
     nest = home.nest,
@@ -156,7 +158,7 @@ function missions.assist(state, defended, tick)
   local nest = defended.nest
   if
     not nest.valid
-    or nest.force.name ~= "enemy"
+    or nest.force.name ~= (state.source or "enemy")
     or nest.surface ~= state.surface
     or tick >= defended.alarm
     or defended.guard
@@ -180,6 +182,7 @@ function missions.assist(state, defended, tick)
   end
   local job = {
     id = unit.unit_number,
+    team = state.source,
     unit = unit,
     surface = unit.surface,
     nest = home.nest,
@@ -329,7 +332,7 @@ local function guard(state, job, home, tick, options)
     local target = job.target
     if
       not target.valid
-      or target.force.name ~= "player"
+      or not factions.opponent(state, target.force)
       or target.surface ~= job.surface
       or lured(job, target.position, options)
       or D.distance(target.position, nest.position) > D.sight ^ 2
@@ -424,7 +427,12 @@ end
 
 function missions.step(state, job, tick, options)
   local home = state.homes[job.home]
-  if not home or not home.nest.valid or home.nest.force.name ~= "enemy" or not orders.owns(job) then
+  if
+    not home
+    or not home.nest.valid
+    or home.nest.force.name ~= (state.source or "enemy")
+    or not orders.owns(job)
+  then
     return false
   end
   local unit, nest = job.unit, home.nest
@@ -485,7 +493,7 @@ function missions.step(state, job, tick, options)
       options.level == 1
       or not target.valid
       or orders.resting(unit.commandable, job.nest)
-      or target.force.name ~= "player"
+      or not factions.opponent(state, target.force)
       or target.surface ~= unit.surface
       or lured(job, target.position, options)
       or D.distance(unit.position, target.position) > D.sight ^ 2

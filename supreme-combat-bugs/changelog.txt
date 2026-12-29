@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.0
+Date: 2026-12-29
+  Features:
+    - Choose up to 12 additional AI teams in Map settings. Their scouts, patrols and raiders can target any mutually hostile team, including rival nests.
+    - Enable wider targeting separately for the built-in enemy team. By default it continues to target player only.
+    - Use /bug-advanced inspect to identify a unit's team and /bug-advanced factions to check eligible targets. Add force=name last to scout, raid, status or recall.
+  Compatibility:
+    - Keep reports, recovery and evolution scaling separate for each team and surface. All teams share existing limits on scouts, raids and route checks.
+    - Skip neutral and additional teams with players. Recheck control after diplomacy, player or team changes. A ceasefire or friendship in either direction blocks targeting.
+    - Existing saves keep their species settings, orders and cooldowns. Extra team management starts off and requires no new dependency.
+---------------------------------------------------------------------------------------------------
 Version: 1.5.5
 Date: 2026-12-29
   Features:

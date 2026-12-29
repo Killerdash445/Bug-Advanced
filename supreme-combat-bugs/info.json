@@ -1,7 +1,7 @@
 {
   "name": "supreme-combat-bugs",
   "title": "Bug Advanced",
-  "version": "1.5.5",
+  "version": "1.6.0",
   "author": "Killerdash117",
   "homepage": "https://github.com/Killerdash445/Bug-Advanced",
   "factorio_version": "2.1",
@@ -17,5 +17,5 @@
     "? jetpack",
     "? combat-mechanics-overhaul"
   ],
-  "description": "Enemy nests scout weak points, coordinate raids and defend their neighbours. Set aggression and intelligence independently or scale them with local evolution. Choose raid limits, wall protection, modded ground units and up to three extra surfaces."
+  "description": "Enemy nests scout weak points, coordinate raids and defend their neighbours. Choose modded species and AI teams, tune aggression and intelligence, and set shared raid limits across up to four surfaces."
 }

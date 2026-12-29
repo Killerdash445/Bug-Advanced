@@ -2,7 +2,7 @@ local D = require("scripts.decisions")
 local orders = require("scripts.orders")
 local combat = {}
 
-local cover, firing_cover, firing_forces
+local cover, firing_cover, include_nature
 
 local function barriers()
   if cover then
@@ -30,7 +30,7 @@ end
 
 local function sight_lines()
   if firing_cover then
-    return firing_cover, firing_forces
+    return firing_cover, include_nature
   end
   local types = {}
   local nature = settings.startup["scb-natural-cover"].value
@@ -43,7 +43,7 @@ local function sight_lines()
       types[#types + 1] = { filter = "type", type = id }
     end
   end
-  firing_cover, firing_forces = barriers(), "player"
+  firing_cover, include_nature = barriers(), nature
   if #types > 0 then
     local names = {}
     for _, name in ipairs(firing_cover) do
@@ -56,11 +56,8 @@ local function sight_lines()
       end
     end
     firing_cover = names
-    if nature then
-      firing_forces = { "player", "neutral" }
-    end
   end
-  return firing_cover, firing_forces
+  return firing_cover, include_nature
 end
 
 local cover_limit = 20
@@ -122,11 +119,16 @@ local function crowded(raid, member, point, distance)
   return false
 end
 
-local function sidestep(raid, member, origin, goal, distance)
+local function sidestep(state, raid, member, origin, goal, distance)
   local surface = member.surface
-  local names, forces = barriers(), "player"
+  local names, nature = barriers(), false
   if member.ranged then
-    names, forces = sight_lines()
+    names, nature = sight_lines()
+  end
+  local rule = state.rule
+  local forces = rule and rule.targets or "player"
+  if nature then
+    forces = rule and rule.cover or { "player", "neutral" }
   end
   local walls = surface.find_entities_filtered({
     name = names,
@@ -210,7 +212,7 @@ function combat.position(state, raid, tick)
     if kind then
       state.probes = state.probes - 1
       local p, goal = member.unit.position, raid.objective.point
-      local point = sidestep(raid, member, p, goal, math.sqrt(D.distance(p, goal)))
+      local point = sidestep(state, raid, member, p, goal, math.sqrt(D.distance(p, goal)))
       member.next_move = tick + 90
       if point then
         if member.holding then
