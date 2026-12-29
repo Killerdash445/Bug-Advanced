@@ -76,8 +76,12 @@ local function revise_species(state, catalog, tick)
   if old == catalog then
     return
   end
-  if table.concat(old.nests, ",") ~= table.concat(catalog.nests, ",") then
+  if table.concat(old.nests, "\0") ~= table.concat(catalog.nests, "\0") then
     state.chunks, state.discovered = nil, false
+  elseif
+    not catalog.automatic and table.concat(old.units, "\0") == table.concat(catalog.units, "\0")
+  then
+    return
   end
   raids.cancel(state, tick, function(raid)
     for _, member in ipairs(raid.members) do

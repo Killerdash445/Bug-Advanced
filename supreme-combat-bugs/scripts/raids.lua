@@ -19,8 +19,9 @@ local function recruit(home, state, reserve, cap, minimum)
   if limit < minimum then
     return nil, nil, limit == minimum - 1
   end
-  if state.options.planning then
-    available = planning.rank(available)
+  local roles = state.catalog and state.catalog.adaptive and state.catalog.roles
+  if state.options.planning or roles then
+    available = planning.rank(available, roles)
   end
   local members, strength = {}, 0
   for _, unit in ipairs(available) do
@@ -32,7 +33,8 @@ local function recruit(home, state, reserve, cap, minimum)
         surface = unit.surface,
         nest = home.nest,
         fitness = fitness,
-        ranged = unit.name and unit.name:sub(-8) == "-spitter",
+        role = roles and roles[unit.name] or nil,
+        ranged = planning.ranged(unit.name, roles and roles[unit.name]),
       }
       strength = strength + power(unit, fitness)
       if #members == limit then

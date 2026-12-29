@@ -3,6 +3,14 @@ priority.release()
 
 local cover = require("scripts.cover")
 local arsenal = require("scripts.arsenal")
+local hints = data.raw["mod-data"]["scb-species"].data
+for _, kind in ipairs({ "unit", "unit-spawner" }) do
+  for name, prototype in pairs(data.raw[kind]) do
+    if prototype.scb_ignore then
+      hints[name] = "ignore"
+    end
+  end
+end
 local ammunition = require("scripts.ammunition")
 local battlefield = require("scripts.battlefield")
 local roster = arsenal.roster()

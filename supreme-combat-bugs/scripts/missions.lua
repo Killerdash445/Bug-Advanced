@@ -19,7 +19,11 @@ local function recruit(home, state, reserve, guard)
         if unit.unit_number == home.last or unit.health < unit.max_health * 0.8 then
           value = value - 5
         end
-        if not best or value > score or (score == value and unit.unit_number < best.unit_number) then
+        if
+          not best
+          or value > score
+          or (score == value and unit.unit_number < best.unit_number)
+        then
           best, score = unit, value
         end
       end

@@ -69,8 +69,12 @@ function orders.gather(home, state, reserve, raid)
   do
     if not orders.blocked(unit, nest, state) then
       found[#found + 1] = unit
-      if not raid and #found > reserve and (#found > 1 or found[1].unit_number ~= home.last)
-        and (not list.adaptive or #found >= reserve + 6) then
+      if
+        not raid
+        and #found > reserve
+        and (#found > 1 or found[1].unit_number ~= home.last)
+        and (not list.adaptive or #found >= reserve + 6)
+      then
         break
       end
     elseif raid and unit.commandable and unit.commandable.parent_group then

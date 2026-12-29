@@ -51,6 +51,17 @@ function requests.parse(input, player)
     return
   end
   local action, arg = input:match("^%s*(%S*)%s*(.-)%s*$")
+  if (action == "compatibility" or action == "inspect") and arg == "" then
+    return { action = action, diagnostic = true }
+  end
+  if action == "species" then
+    local ignored = arg == "ignored" or arg:match("^ignored%s+") ~= nil
+    local value = ignored and arg:gsub("^ignored%s*", "") or arg
+    if value == "" or value:match("^[1-9]%d?%d?$") then
+      return { action = action, diagnostic = true, ignored = ignored, page = tonumber(value) or 1 }
+    end
+    return
+  end
   if action == "status" or action == "recall" then
     return { action = action, surface = arg }
   end

@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local diagnostics = require("scripts.diagnostics")
 local S = require("scripts.strategy")
 local raids = require("scripts.raids")
 local worlds = require("scripts.worlds")
@@ -187,6 +188,9 @@ local function run(event, player, hostile)
   local request = requests.parse(event.parameter or "", player)
   if not request then
     return text("help")
+  end
+  if request.diagnostic then
+    return diagnostics.run(request, player, hostile)
   end
   local planet = game.planets.nauvis
   local surface = player and player.physical_surface or planet and planet.surface

@@ -34,7 +34,7 @@ local function march(state, home, raid, tick)
   for i, member in ipairs(raid.members) do
     local radius = state.options.level >= 3 and 6 + i % 3 or 7
     if raid.coordinated and member.ranged then
-      radius = 9
+      radius = member.role == "siege" and D.sight - 1 or 9
     end
     local base = member.support and state.homes[raid.partner] or home
     member.wing = member.wing and state.options.flanking
@@ -69,8 +69,19 @@ function tactics.launch(state, home, raid, tick)
   if front and (not raid.partner or rear) then
     raid.rally = tick + assembly_time
   end
-  for i, member in ipairs(raid.members) do
-    member.wing = i <= wing
+  if wing > 0 and state.catalog and state.catalog.adaptive then
+    for _, member in ipairs(raid.members) do
+      if wing > 0 and member.role == "fast" then
+        member.wing = true
+        wing = wing - 1
+      end
+    end
+  end
+  for _, member in ipairs(raid.members) do
+    if not member.wing and wing > 0 then
+      member.wing = true
+      wing = wing - 1
+    end
     if raid.rally then
       state.busy[member.id] = true
       orders.walk(member, member.support and rear or front, "rally", tick, 3, true)

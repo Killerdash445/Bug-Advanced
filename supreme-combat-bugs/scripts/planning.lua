@@ -8,15 +8,28 @@ local function stronger(a, b)
   return a.health > b.health
 end
 
-function planning.rank(units)
+function planning.ranged(name, role)
+  if role then
+    return role == "ranged" or role == "siege"
+  end
+  return name and name:sub(-8) == "-spitter"
+end
+
+function planning.rank(units, roles)
   local front, support = {}, {}
   for _, unit in ipairs(units) do
     if unit.health >= unit.max_health * 0.8 then
-      local group = unit.name:sub(-8) == "-spitter" and support or front
+      local role = roles and roles[unit.name]
+      local group = planning.ranged(unit.name, role) and support or front
       group[#group + 1] = unit
     end
   end
-  table.sort(front, stronger)
+  table.sort(front, function(a, b)
+    if roles and (roles[a.name] == "heavy") ~= (roles[b.name] == "heavy") then
+      return roles[a.name] == "heavy"
+    end
+    return stronger(a, b)
+  end)
   table.sort(support, stronger)
   local ranked = {}
   local melee, ranged = 1, 1

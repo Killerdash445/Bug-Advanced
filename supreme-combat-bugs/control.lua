@@ -81,9 +81,15 @@ local function configure(rebuild)
     storage.catalog = catalog.build(settings_map, script.active_mods, prototypes)
     if settings_map["scb-log-species"].value then
       local list = storage.catalog
-      log(("Bug Advanced [%s] %d nests, %d units, %d skipped, capped=%s"):format(
-        list.mode, #list.nests, #list.units, #list.skipped, tostring(list.limited == true)
-      ))
+      log(
+        ("Bug Advanced [%s] %d nests, %d units, %d skipped, capped=%s"):format(
+          list.mode,
+          #list.nests,
+          #list.units,
+          #list.skipped,
+          tostring(list.limited == true)
+        )
+      )
     end
   end
   worlds.configure(primary, selected, storage.catalog, refresh, game.tick)

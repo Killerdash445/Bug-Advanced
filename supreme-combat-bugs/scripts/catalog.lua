@@ -36,8 +36,20 @@ end
 
 local bosses = { "boss", "queen", "mother", "leviathan", "titan", "king", "overlord" }
 local special = {
-  "temporary", "summoned", "summon", "drone", "robot", "pet", "companion",
-  "soldier", "worker", "settler", "suicide", "kamikaze", "premature", "pentapod",
+  "temporary",
+  "summoned",
+  "summon",
+  "drone",
+  "robot",
+  "pet",
+  "companion",
+  "soldier",
+  "worker",
+  "settler",
+  "suicide",
+  "kamikaze",
+  "premature",
+  "pentapod",
 }
 
 local function role_for(prototype, override, allow_boss, known)
@@ -60,7 +72,7 @@ local function role_for(prototype, override, allow_boss, known)
     if layers.flying or not (layers.player or layers.object or layers.train) then
       return nil, "movement"
     end
-    if prototype.time_to_live > 0 or flagged(name, special) then
+    if (prototype.time_to_live or 0) > 0 or flagged(name, special) then
       return nil, "special"
     end
     if not allow_boss and (health >= 10000 or flagged(name, bosses)) then
@@ -180,8 +192,15 @@ function catalog.build(map, mods, source)
     automatic = automatic,
     adaptive = automatic and map["scb-adaptive-roles"].value,
     mode = automatic and "automatic" or extra and "families" or "vanilla",
-    nests = {}, accepts = {}, units = {}, allowed = {}, roles = {}, pools = {},
-    ignored = {}, skipped = {},
+    nests = {},
+    accepts = {},
+    units = {},
+    allowed = {},
+    roles = {},
+    pools = {},
+    ignored = {},
+    skipped = {},
+    limited = false,
   }
   if automatic then
     for _, name in ipairs(known.nests) do
