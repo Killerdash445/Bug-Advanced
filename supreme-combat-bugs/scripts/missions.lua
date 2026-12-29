@@ -1,9 +1,11 @@
 local D = require("scripts.decisions")
+local hive = require("scripts.hive")
 local intel = require("scripts.intelligence")
 local orders = require("scripts.orders")
 local nav = require("scripts.navigation")
 local memory = require("scripts.memory")
 local requests = require("scripts.requests")
+local survey = require("scripts.survey")
 local missions = {}
 
 local function recruit(home, state, reserve, guard)
@@ -70,16 +72,24 @@ end
 function missions.dispatch(state, home, tick, options, request)
   local patrol = not request and options.patrol and (home.patrol_next or not options.scout)
   local radius = missions.range(options, patrol)
-  local point, bearing, pollution
+  local point, bearing, pollution, lead
   if request then
     point = request.point
     bearing = bearing_to(home.nest.position, point)
   else
-    point, bearing, pollution = intel.route(home, patrol, radius, tick, options)
+    point, bearing, pollution = intel.route(home, patrol, radius, tick, options, state)
+    if not patrol and options.survey then
+      local alternate, record = survey.destination(state, home, tick)
+      if alternate then
+        point, lead = alternate, record
+        bearing = bearing_to(home.nest.position, point)
+      end
+    end
     if
       not point
       or (
         pollution < D.policy(options).pollution
+        and not (lead and lead == home.signal)
         and tick >= home.alarm
         and tick >= (home.contact_until or 0)
       )
@@ -99,6 +109,7 @@ function missions.dispatch(state, home, tick, options, request)
     surface = unit.surface,
     bearing = bearing,
     manual = request,
+    sector = not patrol and point or nil,
     starting_health = unit.health,
     role = patrol and "patrol" or "scout",
     radius = radius,
@@ -112,6 +123,12 @@ function missions.dispatch(state, home, tick, options, request)
     end
     return
   end
+  if lead then
+    lead.checked = true
+    job.verify = lead.point
+    job.regional = lead == home.signal
+    job.relayed = lead.shared
+  end
   home.last, home.active = job.id, job.id
   home.bearing = (bearing + 2) % 8
   home.patrol_next = not patrol
@@ -123,6 +140,7 @@ end
 local function can_help(home, tick)
   return not home.active
     and not home.raid
+    and tick >= (home.defending or 0)
     and tick >= home.alarm
     and tick >= (home.recovery or 0)
     and tick >= (home.help_after or 0)
@@ -143,12 +161,16 @@ function missions.assist(state, defended, tick)
     return
   end
   defended.request_after = tick + 600
-  local home = intel.neighbour(state, defended, can_help, tick)
-  if not home then
-    return
+  local home, unit
+  local peers = hive.neighbours(state, defended, can_help, tick)
+  for _, peer in ipairs(peers) do
+    local candidate = recruit(peer, state, options.reserve, true)
+    if candidate and candidate.health >= candidate.max_health * 0.8 then
+      home, unit = peer, candidate
+      break
+    end
   end
-  local unit = recruit(home, state, options.reserve, true)
-  if not unit or unit.health < unit.max_health * 0.8 then
+  if not unit then
     return
   end
   local job = {
@@ -167,6 +189,10 @@ function missions.assist(state, defended, tick)
   state.busy[job.id] = true
   home.active, home.last = job.id, job.id
   home.help_after = tick + D.cooldown
+  if options.hive and peers[2] then
+    local backup = peers[1] == home and peers[2] or peers[1]
+    backup.defending = defended.alarm
+  end
   defended.request_after = tick + D.cooldown
   defended.guard = job.id
 end
@@ -326,15 +352,31 @@ local function guard(state, job, home, tick, options)
   end
 end
 
-local function sweep(state, job, home, tick)
+local function sweep(state, job, home, contact, tick, options)
   local origin, p = home.nest.position, job.unit.position
   local distance = math.sqrt(D.distance(origin, p))
   if distance < 10 or tick + 120 >= job.deadline or not state.probes or state.probes <= 0 then
     return false
   end
   local x, y = (p.x - origin.x) / distance, (p.y - origin.y) / distance
-  local side = job.id % 2 == 0 and 7 or -7
-  local point = { x = p.x - x - side * y, y = p.y - y + side * x }
+  local point, along = survey.edge(job, contact, x, y, options)
+  if not point then
+    if job.sweeping or job.perimeter or job.verify and not contact then
+      return false
+    end
+    local side = job.id % 2 == 0 and 7 or -7
+    point = { x = p.x - x - side * y, y = p.y - y + side * x }
+  end
+  if
+    options.survey
+    and not job.manual
+    and (
+      D.distance(origin, point) > (job.radius + 2) ^ 2
+      or memory.danger(home, options, point, tick) > 4
+    )
+  then
+    return false
+  end
   if not job.surface.is_chunk_generated({ math.floor(point.x / 32), math.floor(point.y / 32) }) then
     return false
   end
@@ -342,8 +384,13 @@ local function sweep(state, job, home, tick)
   if not visit(state, job, home, point, tick) then
     return false
   end
+  if along then
+    job.first = job.first or job.report
+    job.perimeter = along
+    job.leg = (job.leg or 1) + 1
+  end
   job.sweeping = true
-  job.deadline = math.min(job.deadline, tick + 240)
+  job.deadline = math.min(job.deadline, tick + (along and 360 or 240))
   return true
 end
 
@@ -354,13 +401,17 @@ local function scout(state, job, home, contact, tick, options)
     send_home(state, job, home, tick)
     return
   end
-  if not arrived and (not contact or job.sweeping) then
+  if
+    not arrived
+    and (not contact or job.sweeping or job.verify and D.distance(job.verify, p) > D.sight ^ 2)
+  then
     return
   end
   if not contact and not job.report then
     intel.keep(job, { kind = "clear", point = p, seen = tick })
   end
-  if options.level >= 2 and not job.sweeping and sweep(state, job, home, tick) then
+  local more = not job.sweeping or job.perimeter and job.leg < 3
+  if options.level >= 2 and more and sweep(state, job, home, contact, tick, options) then
     return
   end
   send_home(state, job, home, tick)
@@ -400,6 +451,14 @@ function missions.step(state, job, tick, options)
   local expired = tick >= job.deadline
   if job.phase == "home" then
     return not expired and nav.step(state, job, home, tick)
+  end
+  if
+    ((job.perimeter or job.verify) and not options.survey)
+    or (job.regional and not options.hive)
+    or (job.relayed and not options.sharing)
+  then
+    send_home(state, job, home, tick)
+    return true
   end
   if
     expired

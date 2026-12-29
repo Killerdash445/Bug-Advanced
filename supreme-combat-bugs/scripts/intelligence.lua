@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local hive = require("scripts.hive")
 local memory = require("scripts.memory")
 local intel = { site_limit = 20 }
 
@@ -108,8 +109,14 @@ function intel.keep(job, observation)
 end
 
 function intel.deliver(home, job, tick)
+  if job.first and job.report and D.distance(job.first.point, job.report.point) > D.sight ^ 2 then
+    D.remember(home.reports, job.first, tick)
+  end
   if not job.report or not D.remember(home.reports, job.report, tick) then
     return
+  end
+  if job.verify then
+    job.report.confirmation = true
   end
   home.pending = job.report
   home.share_at = tick + D.relay_delay
@@ -121,6 +128,7 @@ end
 function intel.expire(home, options, tick)
   D.expire(home.reports, tick)
   memory.trim(home, options, tick)
+  hive.expire(home, options, tick)
   if not options.sharing then
     home.pending, home.pending_lesson = nil, nil
     for i = #home.reports, 1, -1 do
@@ -134,28 +142,6 @@ function intel.expire(home, options, tick)
   end
 end
 
-function intel.neighbour(state, home, eligible, tick)
-  local nest = home.nest
-  local closest, best
-  for _, id in ipairs(state.order) do
-    local other = state.homes[id]
-    local peer = other.nest
-    if
-      peer ~= nest
-      and peer.valid
-      and peer.surface == nest.surface
-      and peer.force == nest.force
-      and (not eligible or eligible(other, tick))
-    then
-      local distance = D.distance(nest.position, peer.position)
-      if distance <= D.relay_radius ^ 2 and (not best or distance < best) then
-        closest, best = other, distance
-      end
-    end
-  end
-  return closest
-end
-
 function intel.share(state, home, tick)
   local pending = home.pending and tick >= home.share_at and home.pending
   local lesson = home.pending_lesson
@@ -163,11 +149,12 @@ function intel.share(state, home, tick)
   if not pending and not ready then
     return
   end
-  local closest = intel.neighbour(state, home)
+  local peers = hive.neighbours(state, home)
+  local closest = peers[1]
   if ready then
     home.pending_lesson = nil
-    if closest then
-      memory.share(closest, lesson, state.options, tick)
+    for i, peer in ipairs(peers) do
+      memory.share(peer, lesson, state.options, tick, i > 1)
     end
   end
   if not pending then
@@ -175,6 +162,7 @@ function intel.share(state, home, tick)
   end
   home.pending = nil
   if closest and not pending.shared then
+    hive.broadcast(peers, pending, state.options, tick)
     local stored = D.remember(closest.reports, {
       kind = pending.kind,
       point = pending.point,
@@ -195,7 +183,7 @@ local function generated(surface, point)
   return surface.is_chunk_generated({ math.floor(point.x / 32), math.floor(point.y / 32) })
 end
 
-function intel.route(home, patrol, radius, tick, options)
+function intel.route(home, patrol, radius, tick, options, state)
   local surface, origin = home.nest.surface, home.nest.position
   local winner, high, heading
   local pressure = surface.get_pollution(origin)
@@ -208,6 +196,13 @@ function intel.route(home, patrol, radius, tick, options)
       local score = D.score(point, pollution, home.reports, tick, patrol)
       if not patrol then
         score = score + memory.bias(home, options, point, tick, index % 8)
+        if options.hive then
+          if hive.covered(state, home, point) then
+            score = score - 20
+          elseif home.signal and D.distance(point, home.signal.point) <= 16 ^ 2 then
+            score = score - 6 * D.confidence(home.signal, tick)
+          end
+        end
       end
       if home.failed == index % 8 and tick < home.retry_at then
         score = score - 12

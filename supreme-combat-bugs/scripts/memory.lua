@@ -14,7 +14,11 @@ function memory.trim(home, options, tick)
   if home.lessons then
     for i = #home.lessons, 1, -1 do
       local record = home.lessons[i]
-      if (record.shared and not options.sharing) or fade(record, tick, options) <= 0 then
+      if
+        (record.shared and not options.sharing)
+        or (record.regional and not options.hive)
+        or fade(record, tick, options) <= 0
+      then
         table.remove(home.lessons, i)
       end
     end
@@ -54,11 +58,15 @@ local function store(home, record, options, tick)
   for i = #lessons, 1, -1 do
     local old = lessons[i]
     if D.distance(old.point, record.point) <= 8 ^ 2 then
-      if old.tick >= record.tick then
+      if
+        old.tick >= record.tick
+        or record.shared and not old.shared and fade(old, tick, options) > 0.5
+      then
         return
       end
       if not record.shared and not old.shared and record.value < 0 and old.value < 0 then
         record.value = math.max(-44, record.value + old.value * fade(old, tick, options))
+        record.repeated = true
       end
       table.remove(lessons, i)
     end
@@ -67,6 +75,19 @@ local function store(home, record, options, tick)
     table.remove(lessons, 1)
   end
   lessons[#lessons + 1] = record
+end
+
+local function result(raid, returned, success, costly)
+  if success then
+    return "breach"
+  elseif returned and raid.repaired_at then
+    return "repairs"
+  elseif returned and (raid.guns or 0) > 0 then
+    return "guarded"
+  elseif costly then
+    return "losses"
+  end
+  return "withdrawal"
 end
 
 function memory.outcome(home, raid, tick, options)
@@ -85,6 +106,7 @@ function memory.outcome(home, raid, tick, options)
     route = returned and raid.fallback or nil,
     tick = tick,
     value = success and 14 or costly and -28 or -18,
+    reason = result(raid, returned, success, costly),
   }
   store(home, record, options, tick)
   if options.sharing and returned and not raid.partner and not raid.front.donors then
@@ -92,14 +114,44 @@ function memory.outcome(home, raid, tick, options)
   end
 end
 
-function memory.share(home, record, options, tick)
+function memory.share(home, record, options, tick, regional)
   store(home, {
     tick = record.tick,
     point = record.point,
     route = record.route,
     value = record.value * 0.6,
     shared = true,
+    regional = regional,
+    reason = record.reason,
+    repeated = record.repeated,
   }, options, tick)
+end
+
+function memory.needs_check(home, options, point, report, tick)
+  local warning = options.hive and home.signal
+  if
+    warning
+    and warning.kind == "turret"
+    and warning.seen > report.seen
+    and D.confidence(warning, tick) > 0
+    and D.distance(warning.point, point) <= D.sight ^ 2
+  then
+    return true
+  end
+  if not options.adaptive or not home.lessons then
+    return false
+  end
+  for _, lesson in ipairs(home.lessons) do
+    if
+      (lesson.repeated or lesson.reason == "guarded" or lesson.reason == "repairs")
+      and (report.shared or report.seen <= lesson.tick)
+      and D.distance(point, lesson.point) <= D.sight ^ 2
+      and fade(lesson, tick, options) > 0
+    then
+      return true
+    end
+  end
+  return false
 end
 
 function memory.bias(home, options, point, tick, bearing)
@@ -122,6 +174,11 @@ end
 
 function memory.danger(home, options, point, tick)
   local cost = 0
+  local warning = options.hive and home.signal
+  if warning and warning.kind == "turret" then
+    cost = math.max(0, 22 - math.sqrt(D.distance(warning.point, point)))
+      * D.confidence(warning, tick)
+  end
   if options.adaptive and home.lessons then
     for _, record in ipairs(home.lessons) do
       if record.route and record.value < 0 then

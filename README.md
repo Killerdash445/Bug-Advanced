@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.5.1</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.5.5</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -36,7 +36,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.5.1.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.5.5.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **100% aggression**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
@@ -64,8 +64,8 @@ the previous one. Individual switches let you turn off tactics you don't want.
 | **1** | Scouts look for nearby targets. Raiders can withdraw from losing fights. Trips stay close to home. |
 | **2** | Scouts can sweep sideways. Patrols follow circuits and give chase. Bugs can detour and look for clearer shots. |
 | **3** | **Default.** Raiders gather for longer marches, compare defences, flank and push through a breach. |
-| **4** | Neighbours share reports, launch joint raids and help defend a nest. A raid can receive reinforcements. |
-| **5** | Nests remember costly approaches and successful breaches. Recent outcomes influence where they scout next. |
+| **4** | Scouts can follow walls and check a neighbour’s warning. Nests can raid together, send reinforcements and lend a guard. |
+| **5** | Nests remember repairs, defended routes, losses and breaches. They can send a scout back before risking another raid. |
 
 **Scale with evolution** is off by default. Turn it on to select the level separately on
 each surface. The level starts at 1 and rises at **20%, 40%, 60% and 80%** enemy evolution.
@@ -143,7 +143,7 @@ to recall raiders while keeping reconnaissance active. Switching off both **Send
 
 | Stage | What the bugs do | How to respond |
 | --- | --- | --- |
-| **Scout** | One bug approaches, looks around and goes home. From level 2 it can make one short sideways pass. A hit or a turret sighting sends it back early. | Intercept it before it delivers the report. |
+| **Scout** | One bug approaches, looks around and goes home. It can step sideways at level 2 and follow a wall at level 4. A hit or a turret sighting sends it home early. | Intercept it before it delivers the report. |
 | **Patrol** | A guard circles the nest. From level 2 it can briefly chase a nearby intruder and alert another patrol. | Break contact and leave the patrol area. |
 | **Choose** | Compare exposed infrastructure, walls, gates, distance and nearby turrets. | Protect isolated radar, power and repair buildings. |
 | **Assemble** | For targets at least 24 tiles away, coordinated raiders gather about eight tiles from their own nest. They wait up to three seconds for stragglers. | Watch for several fighters bunching up and setting off together. |
@@ -157,15 +157,30 @@ A nest keeps up to four reports for **three game minutes**. A returning scout th
 an empty site can invalidate an older sighting. Losing a scout can discourage a route
 without telling the nest what killed it.
 
-At **level 4**, a returned report can reach one neighbour within **96 tiles** after at least
-ten game seconds. With **Share local reports**, **Coordinate attacks** and **Flank defences**
-enabled, two nests with different approaches can share one raid. Survivors walk back to
-their own nests. **Assist nearby nests** lets a neighbour send one spare guard to a nest
-under attack when patrols are enabled.
+### How the hive learns
+
+At **level 4**, open **Settings → Mod settings → Map → Bug Advanced**. Both new switches
+start on. They use the existing mission limits and leave raid size and aggression alone.
+
+| Map switch | What you’ll see |
+| --- | --- |
+| **Hive intelligence** | With **Share local reports**, the nearest nest within 96 tiles can receive a detailed report at least ten game seconds after delivery. Up to two others get a warning. A warning alone cannot launch a raid. |
+| **Advanced scouting** | With **Send scouts**, a scout can make up to two short passes along a wall. One neighbour can investigate a warning from another angle on a normal scouting trip. The scout must make it home. |
+
+At **100% aggression**, advanced scouts recheck sightings once they’re a game minute old
+before an automatic raid can rely on them again. Lower aggression allows extra time for
+the longer wait between trips. Manual orders keep their usual rules.
 
 At **level 5**, **Learn from outcomes** remembers up to eight raid results per nest.
-**Memory** defaults to ten game minutes and can range from 1 to 30. Learning influences
-future choices. Automatic raids still need a fresh report.
+With advanced scouting, a nest needs a fresh local sighting before retrying a target
+where defenders repaired damage, turrets drove it back or repeated attacks failed.
+Success can draw scouts back to a breach. **Memory** ranges from 1 to 30 game minutes
+and defaults to 10. Its effect fades over time.
+
+**Joint raids** require **Share local reports**, **Coordinate attacks** and **Flank defences**.
+Survivors walk back to their own nests. With patrols and **Assist nearby nests** enabled,
+an attacked nest can borrow one spare guard. Hive intelligence lets it try another
+neighbour if the closest one cannot spare a guard.
 
 <details>
 <summary><strong>Raid tactics</strong> · Formations, breach planning and reinforcements</summary>
@@ -453,7 +468,11 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
-- **Upgrading to 1.5.1** — Aggression starts at **100%** with scaling off. Active raids
+- **Upgrading to 1.5.5** — Existing levels and aggression settings carry over. The new
+  switches take effect at level 4 or 5 when their prerequisites are enabled. Turn off
+  **Hive intelligence** to keep sharing limited to one neighbour. Turn off **Advanced
+  scouting** to keep the earlier scout sweep and report timing.
+- **Upgrading from before 1.5.1** — Aggression starts at **100%** with scaling off. Active raids
   and recovery timers carry over. Ground hazard avoidance starts on. Admin commands
   without a size can now send larger parties. Add `size=4` for the old Standard cap.
 - **Upgrading from before 1.5.0** — Automatic detection and boss recruitment start off.

@@ -201,10 +201,11 @@ local function stronger(best, site, score)
   return a.x < b.x or (a.x == b.x and a.y < b.y)
 end
 
-function S.current(report, home, options, tick)
+function S.current(report, home, options, tick, verify)
   return report.seen > (home.last_raid or -1)
     and (not report.shared or options.level >= 4 and options.sharing ~= false)
     and D.confidence(report, tick) >= 0.35
+    and (not verify or not D.stale(report, options, tick))
 end
 
 local function superseded(plan, report, site)
@@ -221,6 +222,7 @@ end
 local function compare(plan, report, site, best)
   if
     not site.health
+    or (plan.verify and memory.needs_check(plan.home, plan.options, site.point, report, plan.tick))
     or (plan.focus and site.kind ~= plan.focus)
     or (plan.mark and D.distance(plan.mark, site.point) > D.sight ^ 2)
     or D.distance(plan.origin, site.point) > plan.range
@@ -269,6 +271,7 @@ end
 function S.plan(home, fronts, options, tick, strength, request)
   local plan = {
     minimum_score = D.policy(options, request).minimum_score,
+    verify = options.survey and not request,
     focus = request and request.focus,
     mark = request and request.mark,
     home = home,
@@ -285,7 +288,7 @@ function S.plan(home, fronts, options, tick, strength, request)
   local reports = request and request.report and { request.report } or home.reports
   for i = #reports, 1, -1 do
     local report = reports[i]
-    if report.sites and S.current(report, home, options, tick) then
+    if report.sites and S.current(report, home, options, tick, plan.verify) then
       if plan.level > 3 then
         for _, site in ipairs(report.sites) do
           best = compare(plan, report, site, best)

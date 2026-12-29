@@ -101,10 +101,12 @@ data:extend({
   number("scout-range", "b2", 64, 32, 128),
   switch("patrols", "b3"),
   number("patrol-radius", "b4", 32, 16, 48),
+  switch("advanced-scouting", "b5"),
 
   number("defenders", "c1", 3, 0, 20),
   switch("sharing", "c2"),
   switch("assistance", "c3"),
+  switch("hive-intelligence", "c4"),
 
   switch("raids", "d1"),
   switch("targeting", "d2"),

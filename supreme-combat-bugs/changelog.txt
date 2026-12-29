@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.5.5
+Date: 2026-12-29
+  Features:
+    - Enable Hive intelligence from level 4 to coordinate up to four nearby nests. One neighbour receives a detailed report. Two others can receive a warning and one can send a scout to verify it.
+    - Advanced scouting lets automatic scouts follow a wall for up to two short passes and revisit old sightings from another angle. Automatic raids require sightings newer than one game minute at standard aggression. Lower aggression allows extra time between trips.
+    - Level 5 nests learn from repairs, guarded approaches, costly failures and breaches. With Advanced scouting, they require a fresh local sighting before retrying a guarded, repeatedly failed or repaired target.
+    - When a neighbour lacks spare defenders, a nearby nest can provide a guard while another stays ready to defend.
+  Compatibility:
+    - Both new Map settings start enabled at level 4 or higher. Existing saves keep intelligence, aggression, active orders, garrisons and cooldowns. No new dependencies.
+---------------------------------------------------------------------------------------------------
 Version: 1.5.1
 Date: 2026-12-29
   Features:

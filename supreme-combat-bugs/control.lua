@@ -22,6 +22,8 @@ local function options(surface)
   end
   local navigation = level >= 2 and s["scb-navigation"].value
   local coordination = level >= 3 and s["scb-coordination"].value
+  local sharing = level >= 4 and s["scb-sharing"].value
+  local scout = s["scb-scouts"].value
   local limits = S.limits(s)
   local hive_limit = s["scb-hive-limit"].value
   if s["scb-raid-pressure"].value == "custom" then
@@ -35,11 +37,13 @@ local function options(surface)
       scaling and factor or nil,
       s["scb-aggression-threshold"].value
     ),
-    sharing = level >= 4 and s["scb-sharing"].value,
+    sharing = sharing,
+    hive = sharing and s["scb-hive-intelligence"].value,
+    survey = level >= 4 and scout and s["scb-advanced-scouting"].value,
     assistance = level >= 4 and s["scb-assistance"].value and s["scb-patrols"].value,
     adaptive = level == 5 and s["scb-adaptive"].value,
     memory = s["scb-memory"].value * 3600,
-    scout = s["scb-scouts"].value,
+    scout = scout,
     patrol = s["scb-patrols"].value,
     radius = s["scb-patrol-radius"].value,
     distance = s["scb-scout-range"].value,
@@ -80,6 +84,9 @@ local function refresh(state, surface, tick)
     old
     and (
       old.sharing ~= current.sharing
+      or old.hive ~= current.hive
+      or old.survey ~= current.survey
+      or old.assistance ~= current.assistance
       or old.adaptive ~= current.adaptive
       or old.memory ~= current.memory
     )
@@ -285,7 +292,7 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
       missions.assist(state, defended, tick)
     end
   end
-  if home.active or home.raid or tick < home.due then
+  if home.active or home.raid or tick < home.due or tick < (home.defending or 0) then
     return
   end
   if launch and raids.automatic(state, home, tick) then

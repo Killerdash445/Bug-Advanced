@@ -8,6 +8,7 @@ local D = {
   relay_radius = 96,
   handoff_radius = 42,
   report_life = 10800,
+  verify_after = 3600,
   relay_delay = 600,
   report_limit = 4,
   cooldown = 1800,
@@ -56,6 +57,11 @@ local standard = D.aggression(100)
 
 function D.policy(options, request)
   return not request and options.aggression or standard
+end
+
+function D.stale(report, options, tick)
+  local delay = math.max(0, D.policy(options).recon_wait - D.cooldown)
+  return tick - report.seen >= D.verify_after + delay
 end
 
 function D.distance(a, b)

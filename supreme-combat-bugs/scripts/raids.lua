@@ -92,6 +92,7 @@ local function combine(state, home, objective, members, tick, options, capacity)
     not peer
     or peer.active
     or peer.raid
+    or tick < (peer.defending or 0)
     or tick < peer.alarm
     or tick < (peer.recovery or 0)
     or not peer.nest.valid
@@ -135,7 +136,7 @@ local function combine(state, home, objective, members, tick, options, capacity)
   return peer.id
 end
 
-function raids.ready(home, tick, options, point)
+function raids.ready(home, tick, options, point, automatic)
   if home.active or home.raid or tick < home.alarm or tick < (home.recovery or 0) then
     return false
   end
@@ -143,7 +144,7 @@ function raids.ready(home, tick, options, point)
     return true
   end
   for _, report in ipairs(home.reports) do
-    if report.sites and S.current(report, home, options, tick) then
+    if report.sites and S.current(report, home, options, tick, automatic and options.survey) then
       return true
     end
   end
@@ -222,7 +223,7 @@ function raids.dispatch(state, home, tick, options, request, pool)
     or policy.percent == 0
     or #state.raids >= options.limits.fronts
     or #state.fronts >= S.history_limit
-    or not raids.ready(home, tick, options, mark)
+    or not raids.ready(home, tick, options, mark, not request)
     or recovering(state, home.id, tick)
     or mark and not S.area_open(state.fronts, mark, tick)
   then
