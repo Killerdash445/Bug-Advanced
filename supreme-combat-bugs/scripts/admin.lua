@@ -9,7 +9,6 @@ local admin = {}
 
 local name = "bug-advanced"
 local range = 256
-local attempts = 4
 local interval = 60
 
 local function text(key, ...)
@@ -67,6 +66,15 @@ local function candidates(state, point, tick, radius)
   return list
 end
 
+local function hive(state, request, tick, list)
+  if state.options.hive_limit and not request.size then
+    if not request.point then
+      list = candidates(state, list[1].home.nest.position, tick, S.assembly_gap)
+    end
+    return { nests = list or candidates(state, request.point, tick, range), scans = 0 }
+  end
+end
+
 local function launch(state, request, tick)
   local point, opts = request.point, state.options
   if request.size and request.size > opts.limits.size then
@@ -96,13 +104,14 @@ local function launch(state, request, tick)
   -- Route probes belong to the scheduled update, even when an admin starts a raid.
   local previous = state.probes
   state.probes = 0
-  for i = 1, math.min(#list, attempts) do
+  local pool = not request.scout and hive(state, request, tick, list)
+  for i = 1, math.min(#list, S.command_nests) do
     local home = list[i].home
-    local sent, count
+    local sent, count, _, nests
     if request.scout then
       sent = missions.dispatch(state, home, tick, opts, request)
     else
-      sent, count = raids.dispatch(state, home, tick, opts, request)
+      sent, count, _, nests = raids.dispatch(state, home, tick, opts, request, pool)
     end
     if sent then
       state.probes = previous
@@ -110,12 +119,18 @@ local function launch(state, request, tick)
       if request.scout then
         return text(request.chain and "scout-first" or "sent")
       end
+      if nests and nests > 1 then
+        return text("hive-started", count, nests)
+      end
       return text("started", count)
     end
   end
   state.probes = previous
   if request.scout then
     return text("no-scout", opts.reserve)
+  end
+  if pool and pool.short and not pool.ready then
+    return text("hive-short", math.min(opts.hive_limit, S.hive_minimum), opts.reserve)
   end
   return text("unavailable", S.min_party, opts.reserve)
 end
@@ -155,7 +170,7 @@ local function follow(state, job, tick)
     report = job.report,
     size = request.size,
     focus = request.focus,
-  })
+  }, hive(state, request, tick))
 end
 
 function admin.completed(state, job, tick)
@@ -214,11 +229,16 @@ local function run(event, player, hostile)
   local other, room, count = worlds.capacity(state)
   if request.action == "status" then
     local recent = state.scout_result and event.tick < state.result_until and state.scout_result
+    local policy = D.policy(state.options)
     return text(
       "status",
       text(stage or recent or blocked or "none"),
       count,
-      state.options.limits.fronts
+      state.options.limits.fronts,
+      surface.name,
+      state.options.level,
+      policy.percent,
+      text(policy.scaled and "scaled" or "fixed")
     )
   end
   if blocked or operation then

@@ -33,6 +33,31 @@ function D.level(factor, minimum, maximum)
   return math.min(maximum, math.max(minimum, level))
 end
 
+function D.aggression(base, target, evolution, threshold)
+  local percent = base
+  if evolution then
+    local progress = math.min(1, math.max(0, evolution * 100 / threshold))
+    percent = math.floor(base + (target - base) * progress + 0.5)
+  end
+  local caution = math.max(0, 100 - percent)
+  local boldness = math.max(0, percent - 100)
+  local delay = 100 + caution - boldness / 2
+  return {
+    percent = percent,
+    scaled = evolution ~= nil,
+    pollution = delay / 100,
+    recon_wait = D.cooldown * delay / 100,
+    minimum_score = 20 + (16 * caution - 8 * boldness) / 100,
+    recovery_percent = 100 + caution,
+  }
+end
+
+local standard = D.aggression(100)
+
+function D.policy(options, request)
+  return not request and options.aggression or standard
+end
+
 function D.distance(a, b)
   local x, y = a.x - b.x, a.y - b.y
   return x * x + y * y

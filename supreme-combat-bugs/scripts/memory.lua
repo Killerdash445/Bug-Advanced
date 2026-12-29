@@ -87,7 +87,7 @@ function memory.outcome(home, raid, tick, options)
     value = success and 14 or costly and -28 or -18,
   }
   store(home, record, options, tick)
-  if options.sharing and returned and not raid.partner then
+  if options.sharing and returned and not raid.partner and not raid.front.donors then
     home.pending_lesson = record
   end
 end

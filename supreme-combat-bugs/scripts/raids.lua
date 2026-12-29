@@ -49,8 +49,17 @@ end
 
 local function recovering(state, id, tick)
   for _, front in ipairs(state.fronts) do
-    if (front.home == id or front.partner == id) and (not front.ready or tick < front.ready) then
-      return true
+    if not front.ready or tick < front.ready then
+      if front.home == id or front.partner == id then
+        return true
+      end
+      if front.donors then
+        for _, donor in ipairs(front.donors) do
+          if donor == id then
+            return true
+          end
+        end
+      end
     end
   end
 end
@@ -141,12 +150,76 @@ function raids.ready(home, tick, options, point)
   return false
 end
 
-function raids.dispatch(state, home, tick, options, request)
+local function nearby(a, b, goal)
+  if not goal then
+    return D.distance(a, b) <= S.assembly_gap ^ 2
+  end
+  return D.distance(a, b) <= D.relay_radius ^ 2
+    and math.abs(math.sqrt(D.distance(a, goal)) - math.sqrt(D.distance(b, goal)))
+      <= S.assembly_gap
+end
+
+local function muster(state, home, tick, pool, goal)
+  local options = state.options
+  local members, donors, strength = {}, {}, 0
+  local function collect(source)
+    local group = pool[source.id]
+    if not group then
+      if
+        pool.scans >= S.command_nests
+        or not raids.ready(source, tick, options, true)
+        or recovering(state, source.id, tick)
+      then
+        return
+      end
+      pool.scans = pool.scans + 1
+      group = recruit(source, state, options.reserve, options.limits.size, 1) or {}
+      pool[source.id] = group
+    end
+    if #group == 0 then
+      return
+    end
+    if source ~= home then
+      donors[#donors + 1] = source.id
+    end
+    for _, member in ipairs(group) do
+      member.source = source.id
+      members[#members + 1] = member
+      strength = strength + power(member.unit, member.fitness)
+      if #members == options.hive_limit then
+        break
+      end
+    end
+  end
+  collect(home)
+  if #members == 0 then
+    pool.short = true
+    return
+  end
+  for i = 1, math.min(#pool.nests, S.command_nests) do
+    if #members >= options.hive_limit then
+      break
+    end
+    local other = pool.nests[i].home
+    if other ~= home and nearby(home.nest.position, other.nest.position, goal) then
+      collect(other)
+    end
+  end
+  if #members >= math.min(S.hive_minimum, options.hive_limit) then
+    pool.ready = true
+    return members, strength, donors
+  end
+  pool.short = true
+end
+
+function raids.dispatch(state, home, tick, options, request, pool)
   local point = request and request.point
   local mark = point or request and request.mark
+  local policy = D.policy(options, request)
   if
     options.level == 0
     or not options.raids
+    or policy.percent == 0
     or #state.raids >= options.limits.fronts
     or #state.fronts >= S.history_limit
     or not raids.ready(home, tick, options, mark)
@@ -159,7 +232,13 @@ function raids.dispatch(state, home, tick, options, request)
   if request and request.size then
     capacity = math.min(capacity, request.size)
   end
-  local members, strength, short = recruit(home, state, options.reserve, capacity, S.min_party)
+  local members, strength, short, donors
+  if pool then
+    members, strength, donors = muster(state, home, tick, pool, mark)
+    capacity = members and #members
+  else
+    members, strength, short = recruit(home, state, options.reserve, capacity, S.min_party)
+  end
   if not members then
     return false, nil, short
   end
@@ -168,7 +247,13 @@ function raids.dispatch(state, home, tick, options, request)
   if not objective then
     return false
   end
-  if not point and options.reinforcements and #members >= 4 and objective.health >= 140 then
+  if
+    not pool
+    and not point
+    and options.reinforcements
+    and #members >= 4
+    and objective.health >= 140
+  then
     local reserve = members[#members]
     local reduced = strength - power(reserve.unit, reserve.fitness)
     local plan = S.plan(home, state.fronts, options, tick, reduced, request)
@@ -178,8 +263,18 @@ function raids.dispatch(state, home, tick, options, request)
     end
   end
   objective.focus = request and request.focus
-  local partner = combine(state, home, objective, members, tick, options, capacity)
-  local front = { point = objective.point, home = home.id, partner = partner }
+  local partner
+  if donors then
+    for _, id in ipairs(donors) do
+      state.homes[id].raid = true
+    end
+    if #donors == 0 then
+      donors = nil
+    end
+  else
+    partner = combine(state, home, objective, members, tick, options, capacity)
+  end
+  local front = { point = objective.point, home = home.id, partner = partner, donors = donors }
   local raid = {
     home = home.id,
     partner = partner,
@@ -197,13 +292,13 @@ function raids.dispatch(state, home, tick, options, request)
     deadline = tick + S.max_trip,
     review = tick,
     progress = tick,
-    recovery = options.limits.minutes * 3600,
+    recovery = options.limits.minutes * 3600 * policy.recovery_percent / 100,
   }
   state.fronts[#state.fronts + 1] = front
   state.raids[#state.raids + 1] = raid
   home.raid = true
   tactics.launch(state, home, raid, tick)
-  return true, raid.started
+  return true, raid.started, nil, donors and #donors + 1
 end
 
 function raids.automatic(state, home, tick)
@@ -247,6 +342,11 @@ local function finish(state, index, tick)
   if raid.partner then
     recover(state, raid, raid.partner, tick)
   end
+  if front.donors then
+    for _, id in ipairs(front.donors) do
+      recover(state, raid, id, tick)
+    end
+  end
 end
 
 function raids.cancel(state, tick, excluded)
@@ -260,7 +360,7 @@ function raids.cancel(state, tick, excluded)
 end
 
 local function recall(state, raid, member, tick)
-  local home = state.homes[member.support and raid.partner or raid.home]
+  local home = state.homes[S.home_id(raid, member)]
   member.joining, member.shift, member.holding = nil, nil, nil
   nav.start(state, member, home, member.nest.position, "home", tick, 5, raid)
 end
@@ -279,7 +379,7 @@ local function regroup(state, raid, tick)
   for i = #raid.members, 1, -1 do
     local member = raid.members[i]
     local unit, home = member.unit, member.nest.position
-    local base = state.homes[member.support and raid.partner or raid.home]
+    local base = state.homes[S.home_id(raid, member)]
     if D.distance(unit.position, home) <= 7 ^ 2 then
       raid.phase = "regroup"
       raid.returns = raid.returns or {}
@@ -329,10 +429,12 @@ end
 local function headcount(state, raid, tick)
   local strength, nearest, lead, power_sum = 0, math.huge, nil, 0
   local ready, count = 0, 0
-  for i = #raid.members, 1, -1 do
+  local first, checks = nav.lookouts(state, raid, tick)
+  local size = #raid.members
+  for i = size, 1, -1 do
     local member = raid.members[i]
     local owned, holding = orders.owns(member)
-    local base = state.homes[member.support and raid.partner or raid.home]
+    local base = state.homes[S.home_id(raid, member)]
     if
       not owned
       or not base
@@ -347,6 +449,7 @@ local function headcount(state, raid, tick)
       release(state, raid, i)
     else
       member.holding = holding
+      member.lookout = checks and (i - first) % size < checks
       local unit = member.unit
       local fitness = unit.health / unit.max_health
       if fitness < member.fitness then
@@ -538,6 +641,25 @@ local function partner_ready(peer, options, surface, tick)
     and tick >= peer.alarm
 end
 
+local function donors_ready(state, donors, tick)
+  if not state.options.coordination then
+    return false
+  end
+  for _, id in ipairs(donors) do
+    local home = state.homes[id]
+    if
+      not home
+      or not home.nest.valid
+      or home.nest.force.name ~= "enemy"
+      or home.nest.surface ~= state.surface
+      or tick < home.alarm
+    then
+      return false
+    end
+  end
+  return true
+end
+
 local function advance(state, raid, surface, tick)
   local home = state.homes[raid.home]
   local nest = raid.nest
@@ -560,6 +682,7 @@ local function advance(state, raid, surface, tick)
     or nest.surface ~= surface
     or tick < home.alarm
     or (raid.partner and not partner_ready(peer, options, surface, tick))
+    or (raid.front.donors and not donors_ready(state, raid.front.donors, tick))
     or (raid.front.gap and not options.openings)
     or (raid.front.inside and not raid.front.gap and not options.sieges)
     or ((objective.extended or objective.kind == "turret") and not options.targeting)

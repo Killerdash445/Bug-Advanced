@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.5.0</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.5.1</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -18,6 +18,7 @@
   <a href="https://mods.factorio.com/mod/supreme-combat-bugs"><strong>Mod Portal</strong></a> &nbsp;·&nbsp;
   <a href="#quick-start">Setup</a> &nbsp;·&nbsp;
   <a href="#intelligence-and-settings">Settings</a> &nbsp;·&nbsp;
+  <a href="#aggression">Aggression</a> &nbsp;·&nbsp;
   <a href="#how-raids-work">Raids</a> &nbsp;·&nbsp;
   <a href="#admin-commands">Admin commands</a> &nbsp;·&nbsp;
   <a href="#choose-which-bugs-to-manage">Modded species</a> &nbsp;·&nbsp;
@@ -29,28 +30,28 @@ A scout spots a damaged wall with a radar behind it. If the scout gets home, the
 send biters along the quieter side and keep spitters back where they have a clear shot.
 Repair the wall or cover the opening and the party may abandon the attack.
 
-**You control tactics, raid pressure and combat stats separately.** Nests recruit existing
+**You control intelligence, aggression, raid limits and combat stats separately.** Nests recruit existing
 defenders. Factorio still runs its own attacks, expansion, evolution and movement.
 
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.5.0.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.5.1.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
-2. **Start on Nauvis.** Defaults are **Intelligence 3**, **Standard** pressure and
+2. **Start on Nauvis.** Defaults are **Intelligence 3**, **100% aggression**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
 3. Open **Settings → Mod settings**, select a tab below and find **Bug Advanced**.
 
 | Tab | What you control | When it applies |
 | --- | --- | --- |
-| **Map** | Intelligence, raids, movement, [species](#choose-which-bugs-to-manage), surfaces and server limits | During play, shared across the save |
+| **Map** | Intelligence, aggression, raids, movement, [species](#choose-which-bugs-to-manage), surfaces and server limits | During play, shared across the save |
 | **Per player** | **Enemy sightings** → Off, Scouts only, or Scouts and patrols | Your own alerts, off by default |
 | **Startup** | [Wall cover](#how-cover-works), weapons, acid pools and [combat stats](#combat-settings) | After restarting Factorio, across teams and surfaces |
 
 > [!TIP]
 > **Want smarter attacks with time to rebuild?** Try level **4**, **Relaxed** pressure
 > and **Raids · Plan breaches and adapt**. Leave **Combat stats** at **Unchanged**.
-> Two nests can coordinate, but they share a maximum of three fighters in that raid.
+> Two nests can coordinate a natural raid and share a maximum of three fighters.
 
 ## Intelligence and settings
 
@@ -71,10 +72,38 @@ each surface. The level starts at 1 and rises at **20%, 40%, 60% and 80%** enemy
 Automatic minimum and maximum constrain the result. A manual **0** always takes priority.
 This setting reads evolution without changing it.
 
+### Aggression
+
+Choose **Map → Bug Advanced → Aggression · Base (%)**. Higher values make nests investigate
+less pollution, send scouts and patrols back out sooner and consider riskier targets.
+Automatic raids still need a fresh report. Crossfire, garrison rules and raid limits still apply.
+
+| Aggression | Wait after a successful scout or patrol | Recovery after an automatic raid on Standard |
+| ---: | ---: | ---: |
+| 0% | 60 seconds | No new automatic raids |
+| 50% | 45 seconds | 4 min 30 sec |
+| **100%** | **30 seconds** | **3 min** |
+| 150% | 22.5 seconds | 3 min |
+| 200% | 15 seconds | 3 min |
+
+These are minimum waits in game time. Existing timers and raids keep their original recovery.
+**0%** leaves scouting, patrols, admin orders and Factorio's own attacks available.
+Set **Intelligence** to **0** to stop all Bug Advanced missions.
+
+**For a gentler start**, set **Base** to **50%**, enable **Aggression · Scale with evolution**,
+set **Target** to **150%** and **Reach target at evolution** to **80%**. Aggression rises
+evenly to **100%** at 40% evolution and holds at **150%** from 80% onwards. A target below
+the base makes nests calmer as evolution rises. Leave scaling off to keep the base fixed.
+
+Each active surface updates independently every ten game seconds. Use
+`/bug-advanced status` to check the current values. Intelligence scaling has its own switch.
+
 ### Raid pressure
 
-Choose **Pressure · Raid preset** to control how many fighters can leave and how soon a
-nest or target area can face another raid. These limits apply to Bug Advanced raids only.
+Choose **Pressure · Raid preset** to control natural raids and recovery. For
+[automatically sized admin raids](#admin-commands), the fighter limit applies to each
+contributing nest. **Custom** also caps the entire party. Recovery and simultaneous
+raid limits apply to all Bug Advanced raids.
 
 | Preset | Fighters per raid | Minimum recovery | Simultaneous raids across the save |
 | --- | ---: | ---: | ---: |
@@ -83,7 +112,7 @@ nest or target area can face another raid. These limits apply to Bug Advanced ra
 | Intense | 6 | 2 min | 3 |
 | Custom | 2–8 | 1–30 min | 1–4 |
 
-**The cap counts every fighter sent.** On Standard, a party that starts with three bugs can
+**The cap counts every fighter sent.** On Standard, a natural raid that starts with three bugs can
 receive one more, even if a fighter dies. Returning parties occupy their slot until the
 mission ends. Recovery then applies to the participating nests and nearby targets within
 64 tiles. Changing the preset preserves existing recovery timers.
@@ -95,9 +124,10 @@ mission ends. Recovery then applies to the participating nests and nearby target
 | --- | ---: | ---: | --- |
 | Scout distance | 64 | 32–128 tiles | How far scouts travel to observe. Level 1 caps their destination at 32 tiles. |
 | Patrol radius | 32 | 16–48 tiles | Patrol waypoints and pursuit boundary. Level 1 caps destinations at 32 tiles. |
-| Defenders to keep at home | 3 | 0–20 | Eligible idle defenders a nest must retain. A raid needs at least two more. |
+| Defenders to keep at home | 3 | 0–20 | Eligible idle defenders each nest must retain, including during admin raids. |
+| Automatic raid size limit | 16 | 2–24 | Total fighters available to an admin order with no `size` option at level 3+ with coordinated attacks. |
 | Active scouts and patrols | 12 | 1–32 | Shared across surfaces, including guards and return trips. |
-| Route checks per 10 ticks | 3 | 1–8 | Shared checks for scouting, raids and combat positioning. |
+| Route checks per 10 ticks | 3 | 1–8 | Shared checks for scouting, raids, hazards and combat positioning. |
 
 For a busy save, lower **Active scouts and patrols** first. Existing trips can finish.
 Reduce **Route checks per 10 ticks** to limit collision checks. A smaller budget can delay
@@ -171,7 +201,14 @@ These Map switches start on and affect missions organised by Bug Advanced.
 | Break off long chases | 2 | End a pursuit if the target travels more than six tiles from first contact. Sight, time and territory limits still apply. |
 | Send wounded raiders home | 1 | Fighters at 30% health or less head home during combat. |
 | Compare routes | 2 | Check local obstacles and known danger, then remember bends on the way home. |
+| Avoid acid and fire | 2 | With **Compare routes** on, try short detours around harmful acid pools and ground fire during travel and on the way home. |
 | Recover stuck bugs | 2 | Try up to four corrections per leg, independently of route comparison. |
+
+Travellers check the ground ahead as they move. Raiders take turns looking for hazards.
+They can try up to three detours per leg and resume their original route. Harmless
+friendly acid does not trigger a detour. A blocked route, a fast-moving unit or a busy
+server can still lead to damage. The checks cover damaging fire entities, including
+supported acid pools. Script-only hazards and poison clouds are outside their scope.
 
 **Repair example.** A wall starts a fight at 200 health and drops to 80. Restore 30 health
 (15% of the starting value) and hold it at 110 or above for at least 1.5 game seconds.
@@ -190,8 +227,21 @@ finish a mission.
 > exposed wall near an enemy nest, then step away after entering the command.
 
 ```text
-/bug-advanced scout here then=raid size=2 focus=wall
+/bug-advanced raid here
 ```
+
+**Let the nests choose the numbers.** At level 3 or higher with **Coordinate attacks**
+on, omit `size` to call on up to four nearby nests. Each sends healthy spare fighters,
+gathers for longer trips and marches towards the same objective. Survivors return to
+their own nests. The whole group uses one raid slot.
+
+With default settings, expect **6–16 fighters**. If fewer than six are available, the
+command explains why nobody left. Choose **Map → Bug Advanced → Commands · Automatic
+raid size limit** to change the total. A limit below six also lowers the minimum.
+Below level 3 or with coordination off, the ordinary raid preset applies.
+
+**Want a smaller party?** Use `/bug-advanced raid here size=2`. To scout before
+committing the fighters, try `/bug-advanced scout here then=raid size=2 focus=wall`.
 
 Watch for **one scout first**. Only after it returns with a suitable wall or gate
 sighting can two fighters leave. If the scout dies, is recalled or loses its orders,
@@ -206,7 +256,7 @@ and recovery timers again. Your team and admin access must still match when it r
 | Check a specific area for exposed industry | `/bug-advanced raid 52 96 nauvis size=3 focus=industry` |
 | Let a nest choose from recent reports | `/bug-advanced raid` |
 | Use recent reports to challenge an isolated turret | `/bug-advanced raid focus=turret size=4` |
-| Check the current phase and shared raid slots | `/bug-advanced status` |
+| Check mission phase, shared raid slots, local intelligence and aggression | `/bug-advanced status` |
 | Check the active detection mode and prototype counts | `/bug-advanced compatibility` |
 | List eligible units and roles, eight per page | `/bug-advanced species` or `/bug-advanced species 2` |
 | See why a candidate was skipped | `/bug-advanced species ignored` or `/bug-advanced species ignored 2` |
@@ -225,7 +275,7 @@ existing report also accepts `size` and `focus` without a location.
 
 - `then=raid` uses only this scout’s report. A standalone scout can still inform
   automatic raids when those are enabled.
-- `size=2` through `size=8` sets a maximum across both nests and reinforcements.
+- `size=2` through `size=8` sets a maximum for the whole raid, including reinforcements.
   Stay within the active pressure preset. The default **Standard** allows four.
 - `focus=wall` includes gates. `focus=industry` looks for facilities such as drills,
   furnaces and radars. `focus=turret` requires level 3 or higher and **Prioritise
@@ -403,7 +453,10 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
-- **Upgrading to 1.5.0** — Automatic detection and boss recruitment start off.
+- **Upgrading to 1.5.1** — Aggression starts at **100%** with scaling off. Active raids
+  and recovery timers carry over. Ground hazard avoidance starts on. Admin commands
+  without a size can now send larger parties. Add `size=4` for the old Standard cap.
+- **Upgrading from before 1.5.0** — Automatic detection and boss recruitment start off.
   Your existing supported-family switch, active eligible missions and cooldowns carry over.
 - **Upgrading from a 0.x preview** — The five named intelligence options from 0.3.0 map
   to levels 1–5 in order. Existing cooldowns continue and new options use their defaults.
@@ -415,7 +468,7 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 
 | Symptom | Check first |
 | --- | --- |
-| No automatic raids | Enable **Launch from reports** and at least one of **Send scouts** or **Patrol nest approaches**. A report must make it home. Check hostility, peaceful mode and recovery. |
+| No automatic raids | Check aggression is above **0%** with `/bug-advanced status`. Enable **Launch from reports** and scouts or patrols. Check for a returned report, mutual hostility, peaceful mode and recovery. |
 | A manual mission cannot start | Run `/bug-advanced status`. Check the [raid requirements](#admin-commands), selected surface and number of available fighters. |
 | A party arrives and turns back | Mark a spot near an exposed structure. A dangerous approach, repaired wall or empty target area can end the attack. |
 | No scout alerts | On the `player` force, enable **Enemy sightings** under **Per player**. The chunk must be visible live. Alerts mark the chunk centre at the time of sighting, at most once per game minute. |

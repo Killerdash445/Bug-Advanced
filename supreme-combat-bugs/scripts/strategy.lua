@@ -5,6 +5,9 @@ local S = {
   front_radius = 64,
   history_limit = 64,
   min_party = 2,
+  hive_minimum = 6,
+  command_nests = 4,
+  assembly_gap = 24,
   max_trip = 3600,
   threat_interval = 60,
   profiles = {
@@ -13,6 +16,10 @@ local S = {
     intense = { size = 6, minutes = 2, fronts = 3 },
   },
 }
+
+function S.home_id(raid, member)
+  return member.source or (member.support and raid.partner) or raid.home
+end
 
 function S.limits(settings)
   local preset = S.profiles[settings["scb-raid-pressure"].value]
@@ -243,7 +250,7 @@ local function compare(plan, report, site, best)
     end
     score = score + adjustment
   end
-  if score and score - risk >= 20 and stronger(best, site, score - risk) then
+  if score and score - risk >= plan.minimum_score and stronger(best, site, score - risk) then
     return {
       kind = site.kind,
       point = site.point,
@@ -261,6 +268,7 @@ end
 
 function S.plan(home, fronts, options, tick, strength, request)
   local plan = {
+    minimum_score = D.policy(options, request).minimum_score,
     focus = request and request.focus,
     mark = request and request.mark,
     home = home,

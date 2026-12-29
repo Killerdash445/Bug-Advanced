@@ -12,12 +12,29 @@ local function options(surface)
   local s = settings.global
   local level = s["scb-intelligence-level"].value
   local automatic = level > 0 and s["scb-evolution"].value
-  if automatic and surface then
-    local factor = game.forces.enemy.get_evolution_factor(surface)
+  local scaling = s["scb-aggression-scaling"].value
+  local factor
+  if surface and (automatic or scaling) then
+    factor = game.forces.enemy.get_evolution_factor(surface)
+  end
+  if automatic and factor then
     level = D.level(factor, s["scb-minimum-level"].value, s["scb-maximum-level"].value)
+  end
+  local navigation = level >= 2 and s["scb-navigation"].value
+  local coordination = level >= 3 and s["scb-coordination"].value
+  local limits = S.limits(s)
+  local hive_limit = s["scb-hive-limit"].value
+  if s["scb-raid-pressure"].value == "custom" then
+    hive_limit = math.min(hive_limit, limits.size)
   end
   return {
     automatic = automatic,
+    aggression = D.aggression(
+      s["scb-aggression"].value,
+      s["scb-aggression-target"].value,
+      scaling and factor or nil,
+      s["scb-aggression-threshold"].value
+    ),
     sharing = level >= 4 and s["scb-sharing"].value,
     assistance = level >= 4 and s["scb-assistance"].value and s["scb-patrols"].value,
     adaptive = level == 5 and s["scb-adaptive"].value,
@@ -38,14 +55,16 @@ local function options(surface)
     disengage = s["scb-disengage"].value,
     wounded = s["scb-wounded-retreat"].value,
     targeting = level >= 3 and s["scb-targeting"].value,
-    coordination = level >= 3 and s["scb-coordination"].value,
+    coordination = coordination,
+    hive_limit = coordination and hive_limit or nil,
     flanking = level >= 3 and s["scb-flanking"].value,
     sieges = level >= 3 and s["scb-sieges"].value,
     reinforcements = level >= 4 and s["scb-reinforcements"].value,
-    navigation = level >= 2 and s["scb-navigation"].value,
+    navigation = navigation,
+    avoid_hazards = navigation and s["scb-avoid-hazards"].value,
     recovery = level >= 2 and s["scb-recovery"].value,
     budget = s["scb-route-budget"].value,
-    limits = S.limits(s),
+    limits = limits,
   }
 end
 
@@ -303,7 +322,10 @@ local function update(event)
     then
       worlds.pause(state, tick)
     else
-      if config.automatic and (state.paused or tick >= state.check_level) then
+      if
+        (config.automatic or config.aggression.scaled)
+        and (state.paused or tick >= state.check_level)
+      then
         refresh(state, surface, tick)
       end
       state.paused = false

@@ -36,7 +36,7 @@ local function march(state, home, raid, tick)
     if raid.coordinated and member.ranged then
       radius = member.role == "siege" and D.sight - 1 or 9
     end
-    local base = member.support and state.homes[raid.partner] or home
+    local base = state.homes[S.home_id(raid, member)] or home
     member.wing = member.wing and state.options.flanking
     deploy(state, base, raid, tick, member, member.wing and 2 or radius)
   end
@@ -46,7 +46,7 @@ function tactics.launch(state, home, raid, tick)
   local options = state.options
   raid.coordinated = options.coordination
   local goal = raid.objective
-  if options.flanking and not raid.partner then
+  if options.flanking and not raid.partner and not raid.front.donors then
     local turn = S.flank(raid.nest.position, goal)
     if
       turn
@@ -65,8 +65,19 @@ function tactics.launch(state, home, raid, tick)
       or raid.started
   end
   local front = raid.coordinated and rally_point(raid.nest, goal.point)
-  local rear = front and raid.partner and rally_point(state.homes[raid.partner].nest, goal.point)
-  if front and (not raid.partner or rear) then
+  local posts = {}
+  if front then
+    posts[raid.home] = front
+    for _, member in ipairs(raid.members) do
+      local id = S.home_id(raid, member)
+      posts[id] = posts[id] or rally_point(member.nest, goal.point)
+      if not posts[id] then
+        front = nil
+        break
+      end
+    end
+  end
+  if front then
     raid.rally = tick + assembly_time
   end
   if wing > 0 and state.catalog and state.catalog.adaptive then
@@ -84,7 +95,7 @@ function tactics.launch(state, home, raid, tick)
     end
     if raid.rally then
       state.busy[member.id] = true
-      orders.walk(member, member.support and rear or front, "rally", tick, 3, true)
+      orders.walk(member, posts[S.home_id(raid, member)], "rally", tick, 3, true)
     end
   end
   if not raid.rally then
@@ -126,7 +137,7 @@ function tactics.assemble(state, home, raid, ready, tick)
       member.wing = false
       deploy(state, home, raid, tick, member, 7)
     end
-    local base = member.support and state.homes[raid.partner] or home
+    local base = state.homes[S.home_id(raid, member)] or home
     if not nav.step(state, member, base, tick, raid) then
       return "withdraw"
     end

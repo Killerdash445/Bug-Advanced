@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local hazards = require("scripts.hazards")
 local orders = require("scripts.orders")
 local memory = require("scripts.memory")
 local nav = {}
@@ -109,13 +110,99 @@ local function sample(state, job, home, tick, party)
   return turn
 end
 
-local function walk(job, turn, tick)
+local function walk(job, turn, tick, dodge)
   local path = job.path
   path.turn = turn
+  path.dodge = dodge and tick + 120
   path.sample = job.unit.position
   path.inspected = path.sample
   path.check = tick + 90
-  orders.walk(job, turn or path.finish, job.phase, tick, turn and 2 or path.radius, path.hold)
+  local radius = dodge and 0.75 or turn and 2 or path.radius
+  orders.walk(job, dodge or turn or path.finish, job.phase, tick, radius, path.hold)
+end
+
+local function bypass(job, home, tick, options, patches, ahead, radius)
+  local unit, p, goal = job.unit, job.unit.position, job.goal
+  local length = math.sqrt(D.distance(p, goal))
+  local dx, dy = (goal.x - p.x) / length, (goal.y - p.y) / length
+  local forward = math.max(0, math.min(5, ahead - 3, length - radius))
+  local beyond = math.min(9, ahead + 4, length - radius)
+  local sign = job.path.side or 1
+  local best, score, side, exit
+  for i = 1, 4 do
+    local shift = (i % 2 == 1 and sign or -sign) * (i <= 2 and 5 or 7)
+    local turn = offset(p, dx, dy, forward, shift)
+    local resume = offset(p, dx, dy, beyond, shift)
+    if
+      not hazards.crossing(patches, p, turn, 0)
+      and not hazards.crossing(patches, turn, resume, 0)
+      and not hazards.crossing(patches, resume, goal, radius)
+      and clear(unit, p, turn)
+      and clear(unit, turn, resume)
+    then
+      local cost = math.abs(shift)
+        + danger(turn, home, tick, options)
+        + danger(resume, home, tick, options)
+      if not score or cost < score then
+        best, score, side = turn, cost, shift > 0 and 1 or -1
+        exit = resume
+      end
+    end
+  end
+  if best then
+    job.path.side = side
+    job.path.exit = exit
+    job.path.dodges = (job.path.dodges or 0) + 1
+    walk(job, job.path.turn, tick, best)
+  end
+end
+
+function nav.lookouts(state, party, tick)
+  if not state.options.avoid_hazards or #party.members == 0 then
+    return
+  end
+  local first = party.lookout or 1
+  local checks = math.max(1, state.probes - 1)
+  if state.probes == 0 or state.probes == 1 and tick % (5 * D.interval) == 0 then
+    return first, 0
+  end
+  party.lookout = (first + checks - 1) % #party.members + 1
+  return first, checks
+end
+
+local function watch(state, job, home, tick, party)
+  local path, unit = job.path, job.unit
+  if state.probes <= 0 or (path.dodges or 0) >= 3 then
+    return
+  end
+  if party and job.lookout == false then
+    return
+  end
+  local p = unit.position
+  if path.watched then
+    local elapsed = tick - path.watched
+    if elapsed < 20 or (elapsed < 60 and D.distance(p, path.watch_point) < 3 ^ 2) then
+      return
+    end
+  end
+  path.watched, path.watch_point = tick, p
+  local safe = party and party.clear_ground
+  if safe and safe.tick == tick and safe.name == unit.name and D.distance(p, safe.point) <= 1 then
+    return
+  end
+  state.probes = state.probes - 1
+  local patches = hazards.nearby(unit, p)
+  if not patches then
+    if party then
+      party.clear_ground = { tick = tick, name = unit.name, point = p }
+    end
+    return
+  end
+  local radius = path.turn and 2 or path.radius
+  local ahead = hazards.crossing(patches, p, job.goal, radius)
+  if ahead then
+    bypass(job, home, tick, state.options, patches, ahead, radius)
+  end
 end
 
 local function record(job, point)
@@ -236,6 +323,22 @@ function nav.step(state, job, home, tick, party)
     }
   end
   local path, p = job.path, job.unit.position
+  if path.dodge then
+    if opts.avoid_hazards and tick < path.dodge then
+      if D.distance(p, job.goal) > 1.5 ^ 2 then
+        return true
+      end
+      if path.exit then
+        local exit = path.exit
+        path.exit = nil
+        walk(job, path.turn, tick, exit)
+        return true
+      end
+    end
+    path.exit = nil
+    walk(job, path.turn, tick)
+    return true
+  end
   if D.distance(p, path.finish) <= (path.radius + 1) ^ 2 then
     return true
   end
@@ -266,6 +369,8 @@ function nav.step(state, job, home, tick, party)
       path.turns = path.turns + 1
       walk(job, turn, tick)
     end
+  elseif opts.avoid_hazards then
+    watch(state, job, home, tick, party)
   end
   return true
 end

@@ -83,6 +83,11 @@ data:extend({
   switch("adaptive", "a5"),
   number("memory", "a6", 10, 1, 30),
 
+  number("aggression", "a61", 100, 0, 200),
+  switch("aggression-scaling", "a62", "runtime-global", false),
+  number("aggression-target", "a63", 150, 0, 200),
+  number("aggression-threshold", "a64", 100, 1, 100),
+
   switch("modded-bugs", "a7", "runtime-global", false),
   switch("detect-species", "a71", "runtime-global", false),
   switch("adaptive-roles", "a72"),
@@ -127,8 +132,10 @@ data:extend({
   number("raid-size", "f2", 4, 2, 8),
   number("raid-recovery", "f3", 3, 1, 30),
   number("raid-fronts", "f4", 2, 1, 4),
+  number("hive-limit", "f5", 16, 2, 24),
 
   switch("navigation", "g1"),
+  switch("avoid-hazards", "g11"),
   switch("recovery", "g2"),
   number("active-limit", "g3", 12, 1, 32),
   number("route-budget", "g4", 3, 1, 8),

@@ -77,7 +77,12 @@ function missions.dispatch(state, home, tick, options, request)
   else
     point, bearing, pollution = intel.route(home, patrol, radius, tick, options)
     if
-      not point or (pollution < 1 and tick >= home.alarm and tick >= (home.contact_until or 0))
+      not point
+      or (
+        pollution < D.policy(options).pollution
+        and tick >= home.alarm
+        and tick >= (home.contact_until or 0)
+      )
     then
       return
     end
@@ -177,7 +182,8 @@ function missions.release(state, index, tick)
   if home then
     memory.recon(home, job, state.options, tick)
     home.active = nil
-    home.due = tick + D.cooldown
+    local routine = job.returned and not job.stalled and not job.guard and not job.manual
+    home.due = tick + (routine and D.policy(state.options).recon_wait or D.cooldown)
     if not job.guard and (not job.unit.valid or job.stalled) then
       home.failed, home.retry_at = job.bearing % 8, tick + D.cooldown * 3
     end

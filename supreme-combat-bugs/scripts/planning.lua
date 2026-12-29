@@ -75,6 +75,7 @@ function planning.redirect(raid, options, tick, count, strength)
     and not raid.redirected
     and not raid.front.inside
     and not raid.partner
+    and not raid.front.donors
     and not raid.losses
     and count == #raid.members
     and count >= 2
