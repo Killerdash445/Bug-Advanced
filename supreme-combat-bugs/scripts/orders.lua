@@ -27,29 +27,35 @@ function orders.resting(ai, nest)
     and not command.wander_in_group
 end
 
-local function available(unit, nest, state)
-  if not unit.active or state.busy[unit.unit_number] then
-    return false
+function orders.blocked(unit, nest, state)
+  if not unit.active or not unit.unit_number or state.busy[unit.unit_number] then
+    return "busy"
   end
   local ai = unit.commandable
-  return ai
-    and ai.spawner == nest
-    and not ai.parent_group
-    and not ai.distraction_command
-    and orders.resting(ai, nest)
-    and species.unclaimed(unit.unit_number)
+  if not ai or not nest or ai.spawner ~= nest then
+    return "home"
+  end
+  if ai.parent_group or ai.distraction_command or not orders.resting(ai, nest) then
+    return "orders"
+  end
+  if not species.unclaimed(unit.unit_number) then
+    return "reserved"
+  end
 end
 
 function orders.gather(home, state, reserve, raid)
   local nest = home.nest
   local found = {}
-  local units = (state.catalog or vanilla).units
+  local list = state.catalog or vanilla
   if
-    #units == 0
-    or not nest.valid
+    not nest.valid
     or nest.force.name ~= "enemy"
     or state.surface and nest.surface ~= state.surface
   then
+    return found
+  end
+  local units = list.automatic and list.pools[nest.name] or list.units
+  if not list.accepts[nest.name] or #units == 0 then
     return found
   end
   for _, unit in
@@ -61,9 +67,10 @@ function orders.gather(home, state, reserve, raid)
       limit = 40,
     }))
   do
-    if available(unit, nest, state) then
+    if not orders.blocked(unit, nest, state) then
       found[#found + 1] = unit
-      if not raid and #found > reserve and (#found > 1 or found[1].unit_number ~= home.last) then
+      if not raid and #found > reserve and (#found > 1 or found[1].unit_number ~= home.last)
+        and (not list.adaptive or #found >= reserve + 6) then
         break
       end
     elseif raid and unit.commandable and unit.commandable.parent_group then

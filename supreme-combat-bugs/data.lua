@@ -1,3 +1,5 @@
+data:extend({ { type = "mod-data", name = "scb-species", data = {} } })
+
 local function register(kind, names)
   local missing = {}
   for _, name in ipairs(names) do

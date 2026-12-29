@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local species = require("scripts.catalog")
 local S = require("scripts.strategy")
 local missions = require("scripts.missions")
 local raids = require("scripts.raids")
@@ -52,7 +53,7 @@ end
 local function excluded(job, catalog)
   return not job.nest.valid
     or not catalog.accepts[job.nest.name]
-    or (job.unit.valid and not catalog.allowed[job.unit.name])
+    or (job.unit.valid and not species.matches(catalog, job.nest.name, job.unit.name))
 end
 
 function worlds.remove_home(state, index)
@@ -72,13 +73,12 @@ local function revise_species(state, catalog, tick)
     end
     return
   end
-  if
-    table.concat(old.nests, ",") == table.concat(catalog.nests, ",")
-    and table.concat(old.units, ",") == table.concat(catalog.units, ",")
-  then
+  if old == catalog then
     return
   end
-  state.chunks, state.discovered = nil, false
+  if table.concat(old.nests, ",") ~= table.concat(catalog.nests, ",") then
+    state.chunks, state.discovered = nil, false
+  end
   raids.cancel(state, tick, function(raid)
     for _, member in ipairs(raid.members) do
       if excluded(member, catalog) then

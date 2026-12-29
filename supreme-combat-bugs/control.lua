@@ -1,4 +1,5 @@
 local admin = require("scripts.admin")
+local catalog = require("scripts.catalog")
 local D = require("scripts.decisions")
 local intel = require("scripts.intelligence")
 local missions = require("scripts.missions")
@@ -70,15 +71,22 @@ local function refresh(state, surface, tick)
   end
 end
 
-local function configure()
+local function configure(rebuild)
   local settings_map = settings.global
   local planet = game.planets.nauvis
   local primary = planet and planet.surface
   local names = settings_map["scb-extra-surfaces"].value
   local selected = worlds.selected(primary, names, game.surfaces)
-  local extra = settings_map["scb-modded-bugs"].value
-  local catalog = species.catalog(extra, script.active_mods, prototypes.entity)
-  worlds.configure(primary, selected, catalog, refresh, game.tick)
+  if rebuild or not storage.catalog then
+    storage.catalog = catalog.build(settings_map, script.active_mods, prototypes)
+    if settings_map["scb-log-species"].value then
+      local list = storage.catalog
+      log(("Bug Advanced [%s] %d nests, %d units, %d skipped, capped=%s"):format(
+        list.mode, #list.nests, #list.units, #list.skipped, tostring(list.limited == true)
+      ))
+    end
+  end
+  worlds.configure(primary, selected, storage.catalog, refresh, game.tick)
 end
 
 local function initialise()
@@ -121,13 +129,16 @@ local function initialise()
   if state.version == 6 then
     state.version = 7
   end
+  if state.version == 7 then
+    state.version = 8
+  end
   storage.worlds = storage.worlds or {}
   storage.histories = storage.histories or {}
   storage.reservation_check = species.check_api(script.active_mods["bug-api"], remote)
   if storage.reservation_check == false then
     log("Bug Advanced: Bug API reservation checks unavailable, skipping recruitment")
   end
-  configure()
+  configure(true)
 end
 
 local function hostile()
@@ -309,7 +320,7 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
     return
   end
   if event.setting_type == "runtime-global" and event.setting:sub(1, 4) == "scb-" then
-    configure()
+    configure(catalog.changed(event.setting) or event.setting == "scb-log-species")
     for _, state in ipairs(storage.worlds) do
       if state.options.level == 0 or not (state.options.scout or state.options.patrol) then
         worlds.pause(state, event.tick)

@@ -8,6 +8,17 @@ local function switch(id, order, scope, enabled)
   }
 end
 
+local function names(id, order)
+  return {
+    type = "string-setting",
+    name = "scb-" .. id,
+    setting_type = "runtime-global",
+    default_value = "",
+    allow_blank = true,
+    order = order,
+  }
+end
+
 local function number(id, order, default, low, high, scope)
   return {
     type = "int-setting",
@@ -73,14 +84,13 @@ data:extend({
   number("memory", "a6", 10, 1, 30),
 
   switch("modded-bugs", "a7", "runtime-global", false),
-  {
-    type = "string-setting",
-    name = "scb-extra-surfaces",
-    setting_type = "runtime-global",
-    default_value = "",
-    allow_blank = true,
-    order = "a8",
-  },
+  switch("detect-species", "a71", "runtime-global", false),
+  switch("adaptive-roles", "a72"),
+  switch("recruit-bosses", "a73", "runtime-global", false),
+  names("exclude-units", "a74"),
+  names("exclude-nests", "a75"),
+  switch("log-species", "a76", "runtime-global", false),
+  names("extra-surfaces", "a8"),
 
   switch("scouts", "b1"),
   number("scout-range", "b2", 64, 32, 128),

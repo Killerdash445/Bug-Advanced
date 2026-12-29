@@ -6,9 +6,25 @@ local memory = require("scripts.memory")
 local requests = require("scripts.requests")
 local missions = {}
 
-local function recruit(home, state, reserve)
+local function recruit(home, state, reserve, guard)
   local units = orders.gather(home, state, reserve)
   if #units > reserve then
+    local list = state.catalog
+    if list and list.adaptive then
+      local best, score
+      for _, unit in ipairs(units) do
+        local role = list.roles[unit.name]
+        local preferred = guard and "heavy" or "fast"
+        local value = (role == preferred and 3 or 0) + unit.health / unit.max_health
+        if unit.unit_number == home.last or unit.health < unit.max_health * 0.8 then
+          value = value - 5
+        end
+        if not best or value > score or (score == value and unit.unit_number < best.unit_number) then
+          best, score = unit, value
+        end
+      end
+      return best
+    end
     if units[1].unit_number == home.last and units[2] then
       return units[2]
     end
@@ -122,7 +138,7 @@ function missions.assist(state, defended, tick)
   if not home then
     return
   end
-  local unit = recruit(home, state, options.reserve)
+  local unit = recruit(home, state, options.reserve, true)
   if not unit or unit.health < unit.max_health * 0.8 then
     return
   end
