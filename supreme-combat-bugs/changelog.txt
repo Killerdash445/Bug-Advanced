@@ -3,7 +3,9 @@ Version: 1.6.1
 Date: 2026-12-30
   Features:
     - Enable Dynamic raid scaling in Map settings to size natural and manual raids from local sightings. Set a minimum, maximum, nest limits and a shared fighter budget.
+    - Automatic raids can send fewer fighters to break an exposed single wall. The hive considers the target's remaining health and keeps larger groups available for guarded or layered defences.
     - Coordinated raiders weigh turret coverage against fighters at the front. At level 4 or higher, reinforcements can follow in waves while the attack is making progress.
+    - Dynamic raids recheck the chosen wall when crowded defences fill the sighting limit. With Exploit own breaches enabled, a strong party can attack up to two more aligned layers within the original siege window.
     - Break off a scaled attack sooner if a fifth of the force is lost without effective damage to the target.
     - With scaling enabled, /bug-advanced raid here scouts first by default. Add siege for a stronger assault, immediate to skip scouting, size=50 for a ceiling or strength=150 for 150% of the estimate.
     - Use /bug-advanced status to see reported turrets, planned and committed fighters, contributing nests, waves and shortages.

@@ -71,20 +71,96 @@ function intel.guns(unit, limit)
   return #turrets(unit, limit or 2)
 end
 
-local function include_guns(unit, entities)
+local barriers = { "wall", "gate" }
+local barrier_limit = 6
+
+local function barriers_near(surface, position, force)
+  return surface.find_entities_filtered({
+    position = position,
+    radius = 1.1,
+    type = barriers,
+    force = force,
+    limit = barrier_limit,
+  })
+end
+
+function intel.inner_wall(state, raid, unit)
+  local point, nest = raid.front.breach, raid.nest.position
+  local dx, dy = point.x - nest.x, point.y - nest.y
+  if math.abs(dx) > math.abs(dy) then
+    dx, dy = dx > 0 and 1 or -1, 0
+  elseif math.abs(dy) > math.abs(dx) then
+    dx, dy = 0, dy > 0 and 1 or -1
+  else
+    return
+  end
+  local centre = { x = point.x + dx, y = point.y + dy }
+  local next_point = raid.depth and { x = centre.x + dx, y = centre.y + dy } or centre
+  if D.distance(next_point, unit.position) > D.sight ^ 2 then
+    return
+  end
+  local walls = barriers_near(unit.surface, centre)
+  if #walls == barrier_limit then
+    return
+  end
+  local target
+  for _, wall in ipairs(walls) do
+    local p = wall.position
+    if D.distance(p, point) < 0.5 or raid.depth and D.distance(p, centre) < 0.5 then
+      return
+    end
+    if D.distance(p, next_point) < 0.01 then
+      target = wall
+    end
+  end
+  if
+    target
+    and target.destructible
+    and target.health > 0
+    and factions.opponent(state, target.force)
+  then
+    return target, intel.guns(unit, scaling.gun_limit)
+  end
+end
+
+local function include_defences(unit, entities, goal, force)
   local combined = turrets(unit, scaling.gun_limit)
+  local guns = #combined
+  local check = goal
+    and goal.kind == "wall"
+    and D.distance(unit.position, goal.point) <= D.sight ^ 2
   for _, entity in ipairs(entities) do
     if #combined >= intel.site_limit then
       break
     end
     if kinds[entity.type] ~= "turret" then
       combined[#combined + 1] = entity
+      if
+        check
+        and kinds[entity.type] == "wall"
+        and D.distance(entity.position, goal.point) < 0.01
+      then
+        check = false
+      end
+    end
+  end
+  if check then
+    local nearby = barriers_near(unit.surface, goal.point, force)
+    local index = guns
+    for _, wall in ipairs(nearby) do
+      if D.distance(unit.position, wall.position) <= D.sight ^ 2 then
+        index = index + 1
+        combined[index] = wall
+      end
+    end
+    for i = #combined, index + 1, -1 do
+      combined[i] = nil
     end
   end
   return combined
 end
 
-function intel.observe(unit, tick, targeting, scaled)
+function intel.observe(unit, tick, targeting, scaled, goal)
   local rule = factions.for_unit(unit)
   local targets = targeting and strategic_types or types
   if rule and rule.all then
@@ -104,7 +180,7 @@ function intel.observe(unit, tick, targeting, scaled)
   end
   local partial = #entities == intel.site_limit
   if partial and scaled then
-    entities = include_guns(unit, entities)
+    entities = include_defences(unit, entities, goal, rule and rule.targets or "player")
   end
   local sites = {}
   for i, entity in ipairs(entities) do

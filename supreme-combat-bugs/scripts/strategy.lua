@@ -69,8 +69,8 @@ local function history(fronts, site, seen, tick, level, current)
   return risk
 end
 
-function S.area_open(fronts, point, tick)
-  return history(fronts, { point = point }, tick, tick, 1) ~= nil
+function S.area_open(fronts, point, tick, current)
+  return history(fronts, { point = point }, tick, tick, 1, current) ~= nil
 end
 
 local function protection(site, sites, origin)
@@ -416,14 +416,17 @@ function S.inside(raid, report, position, options, strength, tick, fronts, gap)
   return best and best.index
 end
 
+function S.heavy_losses(raid)
+  return (raid.losses or 0) >= math.max(2, math.ceil(raid.started / 5))
+end
+
 function S.review_fight(fight)
   if fight.stalled then
     return "withdraw"
   end
   local fraction = fight.survivors / fight.started
   if fight.ready then
-    local exposed = (fight.losses or 0) >= math.max(2, math.ceil(fight.started / 5))
-    if exposed and not fight.recent and fight.progress < 0.15 then
+    if S.heavy_losses(fight) and not fight.recent and fight.progress < 0.15 then
       return "withdraw"
     end
     local breaking = fight.recent and fight.progress >= 0.65 and fraction >= 0.5

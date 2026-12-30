@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local intel = require("scripts.intelligence")
 local nav = require("scripts.navigation")
 local orders = require("scripts.orders")
 local S = require("scripts.strategy")
@@ -201,6 +202,41 @@ function tactics.strike(state, raid, target, site, tick)
       orders.attack(member, target, raid.coordinated)
     end
   end
+end
+
+function tactics.next_layer(state, raid, lead, tick, strength, count, ready)
+  if
+    not raid.scale
+    or not state.options.sieges
+    or raid.redirected
+    or raid.front.inside
+    or not raid.front.breach
+    or raid.objective.kind ~= "wall"
+    or (raid.depth or 0) >= 2
+    or tick >= raid.contact + siege_time
+    or tick - raid.progress > 120
+    or count < S.min_party
+    or count * 3 < raid.started * 2
+    or ready * 3 < count * 2
+    or strength < count * 0.7
+    or S.heavy_losses(raid)
+  then
+    return false
+  end
+  local wall, guns = intel.inner_wall(state, raid, lead.unit)
+  if
+    not wall
+    or ready < guns * S.guard_ratio
+    or not S.area_open(state.fronts, wall.position, tick, raid.front)
+  then
+    return false
+  end
+  local site = { kind = "wall", point = wall.position, health = wall.health }
+  raid.depth = (raid.depth or 0) + 1
+  raid.deadline = math.min(raid.deadline, raid.contact + siege_time)
+  raid.guns, raid.review = guns, tick + S.threat_interval
+  tactics.strike(state, raid, wall, site, tick)
+  return true
 end
 
 function tactics.can_push(raid, options, tick, count, fitness, gap)

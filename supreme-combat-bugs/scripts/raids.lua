@@ -543,7 +543,8 @@ local function redirect(state, raid, lead, report, entities, power_sum, tick, re
 end
 
 local function engage(state, raid, lead, power_sum, tick, count, strength)
-  local report, _, entities = intel.observe(lead.unit, tick, state.options.targeting, raid.scale)
+  local report, _, entities =
+    intel.observe(lead.unit, tick, state.options.targeting, raid.scale, raid.objective)
   if report and report.kind == "turret" then
     intel.keep(lead, report)
   end
@@ -746,12 +747,17 @@ local function advance(state, raid, surface, tick)
     or (raid.partner and not partner_ready(peer, state, tick))
     or (raid.front.donors and not donors_ready(state, raid.front.donors, tick))
     or (raid.front.gap and not options.openings)
+    or (raid.depth and not options.sieges)
     or (raid.front.inside and not raid.front.gap and not options.sieges)
     or ((objective.extended or objective.kind == "turret") and not options.targeting)
   local keep = lead and not raid.recalled and tick < raid.deadline
   if keep and raid.target and not raid.target.valid then
     raid.complete = true
-    keep = range <= D.sight ^ 2 and exploit(state, raid, lead, strength, count, power_sum, tick)
+    keep = range <= D.sight ^ 2
+      and (
+        tactics.next_layer(state, raid, lead, tick, strength, count, ready)
+        or exploit(state, raid, lead, strength, count, power_sum, tick)
+      )
   elseif keep then
     local press, repaired = review(state, raid, lead, strength, range, tick, count, ready)
     if not press then

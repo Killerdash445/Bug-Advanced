@@ -3,6 +3,7 @@ local hive = require("scripts.hive")
 local memory = require("scripts.memory")
 local S = require("scripts.strategy")
 local scaling = { command_range = 256, gun_limit = 12, maximum = 250 }
+local wall_health_per_fighter = 60
 
 function scaling.settings(settings)
   if not settings["scb-dynamic-raids"].value then
@@ -32,7 +33,7 @@ function scaling.room(limit)
   return math.max(0, limit)
 end
 
-local function assessment(objective, home, options, tick)
+local function assessment(objective, home, options, tick, request)
   local guns, walls, assets = 0, 0, 0
   for _, site in ipairs(objective.sites or {}) do
     if D.distance(site.point, objective.point) <= 18 ^ 2 then
@@ -46,15 +47,20 @@ local function assessment(objective, home, options, tick)
     end
   end
   local lessons = memory.bias(home, options, objective.point, tick)
-  local score = 6 + math.floor(walls / 2) + math.min(6, assets * 2)
-  score = score + guns * (5 + guns) + 4 * math.min(4, objective.layers or 0)
+  local layers = objective.layers or 0
+  local score = 6 + math.floor(walls / 2)
+  if not request and objective.kind == "wall" and guns == 0 and layers == 0 then
+    local effort = S.min_party + math.ceil(objective.health / wall_health_per_fighter)
+    score = math.min(score, effort)
+  end
+  score = score + math.min(6, assets * 2) + guns * (5 + guns) + 4 * math.min(4, layers)
   score = score + math.floor(math.max(0, -lessons) / 2)
   return score, guns
 end
 
 function scaling.plan(objective, home, options, tick, request)
   local config = options.scale
-  local score, guns = assessment(objective, home, options, tick)
+  local score, guns = assessment(objective, home, options, tick, request)
   if not objective.sites then
     score = options.hive_limit
   end

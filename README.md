@@ -138,9 +138,20 @@ Turret counts describe what the scout saw. Unarmed turrets count too.
 | Reinforcement attempts / hold back | 3 / 25% | With **Send reinforcements** at level 4+, keep some fighters at home for a prolonged fight. Set either to zero to send the whole party together. |
 | Active fighters across the save | 250 | Share capacity across teams and surfaces, including returning fighters. |
 
-Walls, nearby guns, industry and recent setbacks can increase the estimate. The
-pressure preset and aggression adjust natural raids. Dynamic caps replace the
-ordinary fighter limits. Recovery and raid slots still apply.
+For automatic raids, a long wall with a damaged section can draw a small party.
+If the scout saw no covering turrets or second layer at the chosen point, the
+hive uses the wall's remaining health to limit how many fighters it calls.
+Guarded or layered defences keep the full siege estimate. Nearby industry and
+recent setbacks can also draw more fighters.
+
+With **Exploit own breaches** enabled, a strong party can keep digging through
+up to two more walls or gates directly behind the first. Rebuild the gap or
+thin out the attackers and they can lose their chance. All layers share the
+same fighter budget and 20-second window from first contact.
+
+The pressure preset and aggression adjust natural raids. Dynamic caps replace
+the ordinary fighter limits. Recovery and raid slots still apply. Admin orders
+keep their own sizing rules.
 
 **A higher limit cannot create troops.** The hive needs at least half its planned
 party, the configured minimum (or a smaller explicit size), and four fighters per
@@ -235,7 +246,7 @@ The first five switches are on by default. Their minimum levels still apply.
 | Prioritise infrastructure | 3 | Weigh exposed power, radar, repair and production sites. Strong parties may challenge a lone turret. |
 | Coordinate attacks | 3 | Gather near the nest, stage spitters behind biters and wait briefly for both approaches. |
 | Flank defences | 3 | Approach from the less guarded side when the report shows uneven coverage. |
-| Exploit own breaches | 3 | After breaking a wall or gate, pursue one exposed building within nine tiles behind it. |
+| Exploit own breaches | 3 | Pursue one exposed building within nine tiles of a breach. Dynamic raids can also break through up to three aligned wall or gate layers in total. |
 | Send reinforcements | 4 | Ordinary raids can call one wave of up to two spare fighters. Dynamic raids can call several waves while making progress. |
 | Plan breaches and adapt | 3 | **Off by default.** Mix healthy melee and ranged fighters. With infrastructure targeting, consider what lies behind a thin wall. |
 
@@ -254,7 +265,7 @@ These Map switches start on and affect missions organised by Bug Advanced.
 | --- | :---: | --- |
 | Find clear shots | 2 | A spitter can sidestep blocked shots when Bug Advanced handles spitter cover. |
 | Spread crowded biters | 2 | Biters behind the front line can try another angle. |
-| Use nearby openings | 3 | A party can exploit a gap it sees open within four tiles of its target. Each raid gets one follow-up at most. |
+| Use nearby openings | 3 | Exploit a gap within four tiles of the target. Each party can pursue at most one building through an opening. |
 | Leave stalled fights early | 1 | Withdraw after four seconds without progress. From level 3, sustained repairs can force a retreat. Turning this off keeps a six-second safety limit. |
 | Break off long chases | 2 | End a pursuit if the target travels more than six tiles from first contact. Sight, time and territory limits still apply. |
 | Send wounded raiders home | 1 | Fighters at 30% health or less head home during combat. |
