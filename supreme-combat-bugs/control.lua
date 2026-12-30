@@ -7,6 +7,7 @@ local intel = require("scripts.intelligence")
 local missions = require("scripts.missions")
 local raids = require("scripts.raids")
 local S = require("scripts.strategy")
+local raid_scaling = require("scripts.scaling")
 local species = require("scripts.species")
 local worlds = require("scripts.worlds")
 
@@ -62,6 +63,8 @@ local function options(surface, source)
     wounded = s["scb-wounded-retreat"].value,
     targeting = level >= 3 and s["scb-targeting"].value,
     coordination = coordination,
+    scale = coordination and raid_scaling.settings(s) or nil,
+    attacker_limit = s["scb-dynamic-raids"].value and s["scb-attacker-limit"].value or nil,
     hive_limit = coordination and hive_limit or nil,
     flanking = level >= 3 and s["scb-flanking"].value,
     sieges = level >= 3 and s["scb-sieges"].value,

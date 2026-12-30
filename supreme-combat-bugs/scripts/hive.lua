@@ -65,19 +65,20 @@ local function index(state)
   end
 end
 
-function hive.neighbours(state, home, eligible, tick)
+function hive.neighbours(state, home, eligible, tick, maximum)
   local nest, list, distances = home.nest, {}, {}
-  local limit = state.options and state.options.hive and 3 or 1
+  local limit = maximum or (state.options and state.options.hive and 3 or 1)
   local origin = nest.position
   local function consider(id)
     local other = state.homes[id]
     local peer = other.nest
-    if peer ~= nest and peer.valid and (not eligible or eligible(other, tick)) then
+    if peer ~= nest and peer.valid then
       local distance = D.distance(origin, peer.position)
       if
         distance <= D.relay_radius ^ 2
         and peer.surface == nest.surface
         and peer.force == nest.force
+        and (not eligible or eligible(other, tick))
       then
         insert(list, distances, other, distance, limit)
       end

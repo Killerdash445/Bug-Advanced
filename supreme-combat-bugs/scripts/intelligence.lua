@@ -2,6 +2,7 @@ local D = require("scripts.decisions")
 local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local memory = require("scripts.memory")
+local scaling = require("scripts.scaling")
 local intel = { site_limit = 20 }
 
 local kinds = {
@@ -55,18 +56,35 @@ kinds["unit-spawner"] = "industry"
 
 local defenses = { "ammo-turret", "electric-turret", "fluid-turret", "turret" }
 
-function intel.guns(unit)
+local function turrets(unit, limit)
   local rule = factions.for_unit(unit)
-  return #unit.surface.find_entities_filtered({
+  return unit.surface.find_entities_filtered({
     position = unit.position,
     radius = D.sight,
     force = rule and rule.targets or "player",
     type = defenses,
-    limit = 2,
+    limit = limit,
   })
 end
 
-function intel.observe(unit, tick, targeting)
+function intel.guns(unit, limit)
+  return #turrets(unit, limit or 2)
+end
+
+local function include_guns(unit, entities)
+  local combined = turrets(unit, scaling.gun_limit)
+  for _, entity in ipairs(entities) do
+    if #combined >= intel.site_limit then
+      break
+    end
+    if kinds[entity.type] ~= "turret" then
+      combined[#combined + 1] = entity
+    end
+  end
+  return combined
+end
+
+function intel.observe(unit, tick, targeting, scaled)
   local rule = factions.for_unit(unit)
   local targets = targeting and strategic_types or types
   if rule and rule.all then
@@ -83,6 +101,10 @@ function intel.observe(unit, tick, targeting)
   })
   if #entities == 0 then
     return
+  end
+  local partial = #entities == intel.site_limit
+  if partial and scaled then
+    entities = include_guns(unit, entities)
   end
   local sites = {}
   for i, entity in ipairs(entities) do
@@ -108,10 +130,10 @@ function intel.observe(unit, tick, targeting)
   end
   if best then
     local report = { kind = kind, seen = tick, point = best.position }
-    if #sites < intel.site_limit then
+    if not partial then
       report.observer = point
     end
-    if report.observer or kind ~= "turret" and intel.guns(unit) == 0 then
+    if scaled or report.observer or kind ~= "turret" and intel.guns(unit) == 0 then
       report.sites = sites
     end
     return report, best, entities

@@ -46,7 +46,7 @@ function tactics.launch(state, home, raid, tick)
   local options = state.options
   raid.coordinated = options.coordination
   local goal = raid.objective
-  if options.flanking and not raid.partner and not raid.front.donors then
+  if options.flanking and not raid.partner and (not raid.front.donors or raid.scale) then
     local turn = S.flank(raid.nest.position, goal)
     if
       turn
@@ -118,7 +118,7 @@ local function gathering(raid, tick)
   return false
 end
 
-function tactics.assemble(state, home, raid, ready, tick)
+function tactics.assemble(state, home, raid, ready, tick, release)
   local options = state.options
   if raid.rally then
     if #raid.members < S.min_party then
@@ -132,13 +132,17 @@ function tactics.assemble(state, home, raid, ready, tick)
   local wing, melee, partner = false, false, false
   local observer, nearest = nil, math.huge
   local needs_front, needs_melee = false, false
-  for _, member in ipairs(raid.members) do
+  for index, member in ipairs(raid.members) do
     if member.wing and not options.flanking then
       member.wing = false
       deploy(state, home, raid, tick, member, 7)
     end
     local base = state.homes[S.home_id(raid, member)] or home
     if not nav.step(state, member, base, tick, raid) then
+      if raid.scale and #raid.members > S.min_party then
+        release(state, raid, index)
+        return "wait"
+      end
       return "withdraw"
     end
     local p = member.unit.position
@@ -167,8 +171,9 @@ function tactics.assemble(state, home, raid, ready, tick)
   if raid.coordinated then
     waiting = waiting or (needs_front and not observer) or (needs_melee and not melee)
   end
-  if options.level >= 3 and (waiting or ready * 3 < #raid.members * 2) then
-    raid.wait_until = raid.wait_until or tick + assembly_time
+  local exposed = raid.scale and ready < raid.guns * S.guard_ratio
+  if options.level >= 3 and (waiting or exposed or ready * 3 < #raid.members * 2) then
+    raid.wait_until = raid.wait_until or tick + (raid.scale and 360 or assembly_time)
     return tick < raid.wait_until and "wait" or "withdraw"
   end
   return "engage", observer
@@ -226,17 +231,18 @@ function tactics.wave_size(raid, options, tick, count)
     or raid.called
     or raid.repaired_at
     or not options.reinforcements
-    or raid.guns > 0
+    or (raid.guns > 0 and not raid.scale)
     or not raid.strike
     or tick - raid.strike > 120
     or count < S.min_party
-    or tick < (raid.hit_until or 0)
+    or (not raid.scale and tick < (raid.hit_until or 0))
     or raid.front.inside
-    or raid.objective.kind == "turret"
+    or (not raid.scale and raid.objective.kind == "turret")
   then
     return 0
   end
-  local slots = math.min(raid.capacity, options.limits.size) - raid.committed
+  local limit = raid.scale and options.scale.maximum or options.limits.size
+  local slots = math.min(raid.capacity, limit) - raid.committed
   if slots <= 0 then
     return 0
   end
@@ -251,7 +257,7 @@ function tactics.wave_size(raid, options, tick, count)
   then
     return 0
   end
-  return math.min(slots, wave_limit)
+  return raid.scale and slots or math.min(slots, wave_limit)
 end
 
 function tactics.send(state, home, raid, wave, tick)
@@ -276,17 +282,18 @@ function tactics.receive(state, home, raid, tick)
         orders.attack(member, raid.target, raid.coordinated)
       end
     elseif member.joining then
+      local base = state.homes[S.home_id(raid, member)] or home
       local late = not state.options.reinforcements or tick >= member.joining
       if not late and D.distance(member.unit.position, raid.objective.point) <= D.sight ^ 2 then
         member.joining = nil
         raid.started = raid.started + 1
         orders.attack(member, raid.target, raid.coordinated)
-      elseif late or not nav.step(state, member, home, tick, raid) then
-        if not state.options.planning then
+      elseif late or not nav.step(state, member, base, tick, raid) then
+        if not state.options.planning and not raid.scale then
           return false
         end
         member.joining, member.returning = nil, tick + D.return_time
-        nav.start(state, member, home, member.nest.position, "home", tick, 5, raid)
+        nav.start(state, member, base, member.nest.position, "home", tick, 5, raid)
       end
     end
   end

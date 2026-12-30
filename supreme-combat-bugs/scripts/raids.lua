@@ -1,6 +1,7 @@
 local D = require("scripts.decisions")
 local factions = require("scripts.factions")
 local S = require("scripts.strategy")
+local scaling = require("scripts.scaling")
 local intel = require("scripts.intelligence")
 local orders = require("scripts.orders")
 local nav = require("scripts.navigation")
@@ -162,7 +163,7 @@ local function nearby(a, b, goal)
       <= S.assembly_gap
 end
 
-local function muster(state, home, tick, pool, goal)
+local function muster(state, home, tick, pool, goal, limit)
   local options = state.options
   local members, donors, strength = {}, {}, 0
   local function collect(source)
@@ -189,7 +190,7 @@ local function muster(state, home, tick, pool, goal)
       member.source = source.id
       members[#members + 1] = member
       strength = strength + power(member.unit, member.fitness)
-      if #members == options.hive_limit then
+      if #members == limit then
         break
       end
     end
@@ -200,7 +201,7 @@ local function muster(state, home, tick, pool, goal)
     return
   end
   for i = 1, math.min(#pool.nests, S.command_nests) do
-    if #members >= options.hive_limit then
+    if #members >= limit then
       break
     end
     local other = pool.nests[i].home
@@ -213,6 +214,29 @@ local function muster(state, home, tick, pool, goal)
     return members, strength, donors
   end
   pool.short = true
+end
+
+local function scaled_party(state, home, objective, tick, request, scan, room)
+  local options = state.options
+  local plan = scaling.plan(objective, home, options, tick, request)
+  plan.room = math.min(plan.wanted, room)
+  local function available(other)
+    return tick >= (other.defending or 0)
+      and raids.ready(other, tick, options, true)
+      and not recovering(state, other.id, tick)
+  end
+  local members, donors =
+    scaling.muster(state, home, objective, plan, tick, available, recruit, scan)
+  if not members and request then
+    state.shortage = {
+      wanted = plan.wanted,
+      minimum = plan.minimum,
+      total = plan.total or 0,
+      room = plan.room,
+      expires = tick + 3600,
+    }
+  end
+  return members, donors, plan
 end
 
 function raids.dispatch(state, home, tick, options, request, pool, scan)
@@ -231,13 +255,27 @@ function raids.dispatch(state, home, tick, options, request, pool, scan)
   then
     return false
   end
-  local capacity = options.limits.size
+  local room = scaling.room(options.attacker_limit)
+  local capacity = math.min(options.limits.size, room)
   if request and request.size then
     capacity = math.min(capacity, request.size)
   end
-  local members, strength, short, donors
-  if pool then
-    members, strength, donors = muster(state, home, tick, pool, mark)
+  local members, strength, short, donors, scale
+  local objective = point and { kind = "area", point = point }
+  if options.scale then
+    objective = objective
+      or S.plan(home, state.fronts, options, tick, options.scale.maximum, request)
+    if not objective then
+      return false
+    end
+    members, donors, scale = scaled_party(state, home, objective, tick, request, scan, room)
+    capacity = scale.total
+    short = scale.total and scale.total > 0
+  elseif room < S.min_party then
+    return false
+  elseif pool then
+    local limit = math.min(options.hive_limit, room)
+    members, strength, donors = muster(state, home, tick, pool, mark, limit)
     capacity = members and #members
   else
     members, strength, short = recruit(home, state, options.reserve, capacity, S.min_party, scan)
@@ -245,13 +283,13 @@ function raids.dispatch(state, home, tick, options, request, pool, scan)
   if not members then
     return false, nil, short
   end
-  local objective = point and { kind = "area", point = point }
-    or S.plan(home, state.fronts, options, tick, strength, request)
+  objective = objective or S.plan(home, state.fronts, options, tick, strength, request)
   if not objective then
     return false
   end
   if
-    not pool
+    not scale
+    and not pool
     and not point
     and options.reinforcements
     and #members >= 4
@@ -285,6 +323,7 @@ function raids.dispatch(state, home, tick, options, request, pool, scan)
     members = members,
     started = #members,
     committed = #members,
+    scale = scale,
     capacity = capacity,
     reserve = options.reserve,
     departed = tick,
@@ -504,7 +543,7 @@ local function redirect(state, raid, lead, report, entities, power_sum, tick, re
 end
 
 local function engage(state, raid, lead, power_sum, tick, count, strength)
-  local report, _, entities = intel.observe(lead.unit, tick, state.options.targeting)
+  local report, _, entities = intel.observe(lead.unit, tick, state.options.targeting, raid.scale)
   if report and report.kind == "turret" then
     intel.keep(lead, report)
   end
@@ -522,7 +561,8 @@ local function engage(state, raid, lead, power_sum, tick, count, strength)
     state.fronts,
     raid.front,
     state.options.targeting,
-    state.options.planning
+    state.options.planning,
+    raid.scale
   )
   if not index then
     return raid.objective.kind ~= "area"
@@ -539,7 +579,7 @@ local function engage(state, raid, lead, power_sum, tick, count, strength)
   return true
 end
 
-local function review(state, raid, lead, strength, range, tick, count)
+local function review(state, raid, lead, strength, range, tick, count, ready)
   local options = state.options
   local damage = 0
   if raid.target then
@@ -573,15 +613,18 @@ local function review(state, raid, lead, strength, range, tick, count)
     damage = 1 - health / raid.objective.health
   end
   if tick >= raid.review then
-    raid.guns = intel.guns(lead.unit)
+    raid.guns = intel.guns(lead.unit, raid.scale and scaling.gun_limit)
     if raid.guns >= 2 then
-      lead.report = intel.observe(lead.unit, tick)
+      lead.report = intel.observe(lead.unit, tick, options.targeting, raid.scale)
     end
     raid.review = tick + S.threat_interval
   end
   local patience = options.abandon and 240 or D.stall_time
   return S.review_fight({
     started = raid.started,
+    ready = raid.scale and ready,
+    losses = raid.losses,
+    assembling = raid.phase == "advance" and not raid.target,
     survivors = count,
     fitness = strength / count,
     progress = damage,
@@ -627,7 +670,13 @@ end
 local function reinforce(state, home, raid, lead, tick, count)
   local options = state.options
   local size = tactics.wave_size(raid, options, tick, count)
-  if size > 0 then
+  if size > 0 and raid.scale then
+    scaling.wave(raid, state, tick, size, recruit, tactics.send)
+  elseif size > 0 then
+    size = math.min(size, scaling.room(options.attacker_limit))
+    if size == 0 then
+      return tactics.receive(state, home, raid, tick)
+    end
     raid.called = true
     if guns(raid, lead, tick) > 0 then
       return tactics.receive(state, home, raid, tick)
@@ -688,6 +737,7 @@ local function advance(state, raid, surface, tick)
   raid.coordinated = raid.coordinated and options.coordination
   raid.recalled = raid.recalled
     or not options.raids
+    or (raid.scale and not options.scale)
     or not home
     or not nest.valid
     or nest.force.name ~= (state.source or "enemy")
@@ -703,7 +753,7 @@ local function advance(state, raid, surface, tick)
     raid.complete = true
     keep = range <= D.sight ^ 2 and exploit(state, raid, lead, strength, count, power_sum, tick)
   elseif keep then
-    local press, repaired = review(state, raid, lead, strength, range, tick, count)
+    local press, repaired = review(state, raid, lead, strength, range, tick, count, ready)
     if not press then
       keep = false
       if
@@ -715,7 +765,7 @@ local function advance(state, raid, surface, tick)
         keep = redirect(state, raid, lead, report, entities, power_sum, tick, raid.target.health)
       end
     elseif raid.phase == "advance" then
-      local decision, observer = tactics.assemble(state, home, raid, ready, tick)
+      local decision, observer = tactics.assemble(state, home, raid, ready, tick, release)
       keep = decision == "wait"
         or decision == "engage"
           and engage(state, raid, observer or lead, power_sum, tick, count, strength)

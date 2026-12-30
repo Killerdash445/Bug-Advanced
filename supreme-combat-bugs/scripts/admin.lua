@@ -5,10 +5,11 @@ local raids = require("scripts.raids")
 local worlds = require("scripts.worlds")
 local missions = require("scripts.missions")
 local requests = require("scripts.requests")
+local scaling = require("scripts.scaling")
 local admin = {}
 
 local name = "bug-advanced"
-local range = 256
+local range = scaling.command_range
 local interval = 60
 
 local function text(key, ...)
@@ -67,7 +68,7 @@ local function candidates(state, point, tick, radius)
 end
 
 local function hive(state, request, tick, list)
-  if state.options.hive_limit and not request.size then
+  if state.options.hive_limit and not state.options.scale and not request.size then
     if not request.point then
       list = candidates(state, list[1].home.nest.position, tick, S.assembly_gap)
     end
@@ -75,10 +76,19 @@ local function hive(state, request, tick, list)
   end
 end
 
+local function shortage(state)
+  local info = state.shortage
+  if info.room < info.minimum then
+    return text("short-cap", info.minimum, info.room)
+  end
+  return text("short-party", info.total, info.minimum, info.wanted)
+end
+
 local function launch(state, request, tick)
   local point, opts = request.point, state.options
-  if request.size and request.size > opts.limits.size then
-    return text("size", opts.limits.size)
+  local maximum = opts.scale and opts.scale.maximum or opts.limits.size
+  if request.size and request.size > maximum then
+    return text("size", maximum)
   end
   if request.focus == "turret" and not opts.targeting then
     return text("targeting")
@@ -95,7 +105,7 @@ local function launch(state, request, tick)
     return text("wait")
   end
   primary.next_request = tick + interval
-  local radius = request.scout and missions.range(opts) or range
+  local radius = request.range or request.scout and missions.range(opts) or range
   local list = candidates(state, point, tick, radius)
   if #list == 0 then
     return point and text("no-nest", radius) or text("no-report")
@@ -103,6 +113,7 @@ local function launch(state, request, tick)
 
   -- Route probes belong to the scheduled update, even when an admin starts a raid.
   local previous = state.probes
+  state.shortage = nil
   state.probes = 0
   local pool = not request.scout and hive(state, request, tick, list)
   for i = 1, math.min(#list, S.command_nests) do
@@ -124,8 +135,16 @@ local function launch(state, request, tick)
       end
       return text("started", count)
     end
+    local short = state.shortage
+    if short and (short.total > 0 or short.room < short.minimum) then
+      state.probes = previous
+      return shortage(state)
+    end
   end
   state.probes = previous
+  if state.shortage then
+    return shortage(state)
+  end
   if request.scout then
     return text("no-scout", opts.reserve)
   end
@@ -161,7 +180,10 @@ local function follow(state, job, tick)
     or not opts.scout
     or opts.level == 0
     or not requests.authorised(request, state.surface)
-    or D.distance(home.nest.position, request.point) > missions.range(opts) ^ 2
+    or (request.scaled and not opts.scale)
+    or (request.size and request.size > (opts.scale and opts.scale.maximum or opts.limits.size))
+    or (request.focus == "turret" and not opts.targeting)
+    or D.distance(home.nest.position, request.point) > (request.range or missions.range(opts)) ^ 2
   then
     return false
   end
@@ -170,6 +192,9 @@ local function follow(state, job, tick)
     report = job.report,
     size = request.size,
     focus = request.focus,
+    siege = request.siege,
+    strength = request.strength,
+    range = request.range,
   }, hive(state, request, tick))
 end
 
@@ -199,6 +224,21 @@ local function phase(operation, scout)
   return operation.rally and "rally" or operation.phase
 end
 
+local function details(state, operation, tick)
+  local plan = operation and operation.scale
+  if plan then
+    return text("muster", plan.guns, plan.wanted, operation.committed, #plan.sources, plan.waves)
+  end
+  if not operation and state.shortage and tick < state.shortage.expires then
+    return shortage(state)
+  end
+  local config = state.options.scale
+  if config then
+    return text("budget", config.maximum, scaling.room(state.options.attacker_limit))
+  end
+  return text("ordinary", state.options.hive_limit or state.options.limits.size)
+end
+
 local function run(event, player, hostile)
   local request = requests.parse(event.parameter or "", player)
   if not request then
@@ -225,6 +265,16 @@ local function run(event, player, hostile)
     operation.recalled = true
     return text(scout and "cancelled" or "recalled")
   end
+  local config = state.options.scale
+  if not config and (request.strength or request.siege) then
+    return text("scaling-off")
+  end
+  if config and request.action == "raid" and request.point and not request.immediate then
+    if config.recon or request.siege then
+      request.scout, request.chain, request.range = true, true, range
+    end
+  end
+  request.scaled = config ~= nil and request.chain
   local blocked = available(state, hostile, request)
   local other, room, count = worlds.capacity(state)
   if request.action == "status" then
@@ -238,7 +288,8 @@ local function run(event, player, hostile)
       request.source and (surface.name .. " · " .. request.source) or surface.name,
       state.options.level,
       policy.percent,
-      text(policy.scaled and "scaled" or "fixed")
+      text(policy.scaled and "scaled" or "fixed"),
+      details(state, operation, event.tick)
     )
   end
   if blocked or operation then

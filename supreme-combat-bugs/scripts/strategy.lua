@@ -5,6 +5,7 @@ local S = {
   front_radius = 64,
   history_limit = 64,
   min_party = 2,
+  guard_ratio = 3,
   hive_minimum = 6,
   command_nests = 4,
   assembly_gap = 24,
@@ -108,7 +109,7 @@ local priorities = {
   ["solar-panel"] = 12,
 }
 
-local function rating(site, report, origin, level, strength, tick, targeting, plan)
+local function rating(site, report, origin, level, strength, tick, targeting, plan, scaled)
   if not site.health or site.health <= 0 then
     return
   end
@@ -119,17 +120,19 @@ local function rating(site, report, origin, level, strength, tick, targeting, pl
     return
   end
   local guns, layers, blocked = protection(site, report.sites, origin)
-  if blocked or guns >= 2 or (guns == 1 and strength < 3.5) then
+  if blocked or (not scaled and guns >= 2) or strength < guns * 3.5 then
     return
   end
   local range = math.sqrt(D.distance(site.point, origin))
-  local score = 62 - 0.17 * range - guns * 28 - math.min(35, site.health / (strength * 6))
+  local exposure = scaled and math.min(24, guns * 5) or guns * 28
+  local travel = scaled and math.min(12, 0.1 * range) or 0.17 * range
+  local score = 62 - travel - exposure - math.min(35, site.health / (strength * 6))
   if level >= 2 then
     score = score - (1 - D.confidence(report, tick)) * 26
   end
   score = score + (1 - site.integrity) * 12
   if level >= 3 then
-    score = score + (1 - site.integrity) * 10 - layers * 20
+    score = score + (1 - site.integrity) * 10 - (scaled and math.min(10, layers * 4) or layers * 20)
   end
   if plan and targeting and site.kind == "wall" and layers == 0 and guns == 0 then
     score = score + planning.breach(site, report, origin, priorities)
@@ -141,7 +144,7 @@ local function rating(site, report, origin, level, strength, tick, targeting, pl
   elseif level >= 4 and site.kind == "industry" then
     score = score + 24
   end
-  return score
+  return score, layers
 end
 
 local function axes(origin, goal)
@@ -235,7 +238,7 @@ local function compare(plan, report, site, best)
   if not risk then
     return best
   end
-  local score = rating(
+  local score, layers = rating(
     site,
     report,
     plan.origin,
@@ -243,7 +246,8 @@ local function compare(plan, report, site, best)
     plan.strength,
     plan.tick,
     plan.targeting,
-    plan.options.planning
+    plan.options.planning,
+    plan.options.scale
   )
   if score and plan.options.adaptive then
     local adjustment = memory.bias(plan.home, plan.options, site.point, plan.tick)
@@ -258,6 +262,7 @@ local function compare(plan, report, site, best)
       point = site.point,
       score = score - risk,
       health = site.health,
+      layers = layers,
       sites = report.sites,
       observer = report.observer,
       partner = report.partner,
@@ -277,7 +282,7 @@ function S.plan(home, fronts, options, tick, strength, request)
     home = home,
     options = options,
     origin = home.nest.position,
-    range = (options.distance + D.sight) ^ 2,
+    range = ((request and request.range or options.distance) + D.sight) ^ 2,
     level = options.level,
     targeting = options.targeting,
     fronts = fronts,
@@ -316,13 +321,14 @@ function S.contact(
   fronts,
   current,
   targeting,
-  plan
+  plan,
+  scaled
 )
   local planned, alternative
   local area = objective.kind == "area"
   local radius = area and D.sight or 6
   for i, site in ipairs(report.sites) do
-    local score = rating(site, report, point, level, strength, tick, targeting, plan)
+    local score = rating(site, report, point, level, strength, tick, targeting, plan, scaled)
     local distance = D.distance(site.point, objective.point)
     if distance < 0.01 and site.kind == objective.kind then
       planned = { index = i, score = score or 0 }
@@ -415,6 +421,20 @@ function S.review_fight(fight)
     return "withdraw"
   end
   local fraction = fight.survivors / fight.started
+  if fight.ready then
+    local exposed = (fight.losses or 0) >= math.max(2, math.ceil(fight.started / 5))
+    if exposed and not fight.recent and fight.progress < 0.15 then
+      return "withdraw"
+    end
+    local breaking = fight.recent and fight.progress >= 0.65 and fraction >= 0.5
+    if (fraction <= 0.6 and not breaking) or fight.fitness < 0.6 then
+      return "withdraw"
+    end
+    if fight.ready < fight.guns * S.guard_ratio and not fight.assembling then
+      return "withdraw"
+    end
+    return "press"
+  end
   if fraction < 0.35 or fight.fitness < 0.35 or fight.guns >= 2 then
     return "withdraw"
   end

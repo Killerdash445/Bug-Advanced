@@ -72,7 +72,7 @@ end
 
 function missions.dispatch(state, home, tick, options, request, scan)
   local patrol = not request and options.patrol and (home.patrol_next or not options.scout)
-  local radius = missions.range(options, patrol)
+  local radius = request and request.range or missions.range(options, patrol)
   local point, bearing, lead
   if request then
     point = request.point
@@ -409,6 +409,12 @@ local function scout(state, job, home, contact, tick, options)
     send_home(state, job, home, tick)
     return
   end
+  if options.scale and not arrived and contact and contact.kind == "wall" then
+    local point = job.manual and job.manual.point or contact.point
+    if D.distance(p, point) > 8 ^ 2 and D.distance(p, contact.point) > 6 ^ 2 then
+      return
+    end
+  end
   if
     not arrived
     and (not contact or job.sweeping or job.verify and D.distance(job.verify, p) > D.sight ^ 2)
@@ -444,6 +450,7 @@ function missions.step(state, job, tick, options)
     request
     and (
       job.recalled
+      or request.scaled and not options.scale
       or not options.scout
       or request.chain and not options.raids
       or not requests.authorised(request, job.surface)
@@ -507,7 +514,7 @@ function missions.step(state, job, tick, options)
     intel.alert(state, job, tick)
     job.check_alert = tick + 60
   end
-  local contact, target = intel.observe(unit, tick, options.targeting)
+  local contact, target = intel.observe(unit, tick, options.targeting, options.scale)
   if contact then
     intel.keep(job, contact)
   end

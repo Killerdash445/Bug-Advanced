@@ -1,17 +1,28 @@
 local S = require("scripts.strategy")
+local scaling = require("scripts.scaling")
 local requests = {}
 
 local function options(request, args)
   local seen = {}
   for token in args:gmatch("%S+") do
     local key, value = token:match("^(%a+)=(%w+)$")
+    if token == "immediate" or token == "siege" then
+      key, value = "mode", token
+    end
     if not key or seen[key] then
       return false
     end
     seen[key] = true
     if key == "size" and value:match("^%d+$") then
       request.size = tonumber(value)
-      if request.size < S.min_party or request.size > 8 then
+      if request.size < S.min_party or request.size > scaling.maximum then
+        return false
+      end
+    elseif key == "mode" and (value == "immediate" or value == "siege") then
+      request[value] = true
+    elseif key == "strength" and value:match("^%d+$") then
+      request.strength = tonumber(value)
+      if request.strength < 25 or request.strength > 200 then
         return false
       end
     elseif key == "focus" and (value == "wall" or value == "industry" or value == "turret") then
@@ -22,7 +33,12 @@ local function options(request, args)
       return false
     end
   end
-  return not request.scout or request.chain or not (request.size or request.focus)
+  if request.size and request.strength or request.scout and request.immediate then
+    return false
+  end
+  return not request.scout
+    or request.chain
+    or not (request.size or request.focus or request.strength or request.siege)
 end
 
 local function target(request, arg, player)
@@ -78,13 +94,21 @@ function requests.parse(input, player)
   end
   local request = { action = action, scout = action == "scout", surface = "", source = source }
   local start = arg:find("%S*=")
+  local prefix = arg:sub(1, start and start - 1 or #arg)
+  local last = prefix:match("(%S+)%s*$")
+  if last == "siege" or last == "immediate" then
+    local surface = prefix:match("^%S+%s+%S+%s+(.+)$")
+    if not surface or not game or not game.surfaces[surface:gsub("%s+$", "")] then
+      start = prefix:find(last .. "%s*$")
+    end
+  end
   if start then
     if not options(request, arg:sub(start)) then
       return
     end
     arg = arg:sub(1, start - 1):gsub("%s+$", "")
   end
-  if target(request, arg, player) then
+  if target(request, arg, player) and (not request.immediate or request.point) then
     return request
   end
 end

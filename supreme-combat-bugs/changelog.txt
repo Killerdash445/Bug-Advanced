@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.1
+Date: 2026-12-30
+  Features:
+    - Enable Dynamic raid scaling in Map settings to size natural and manual raids from local sightings. Set a minimum, maximum, nest limits and a shared fighter budget.
+    - Coordinated raiders weigh turret coverage against fighters at the front. At level 4 or higher, reinforcements can follow in waves while the attack is making progress.
+    - Break off a scaled attack sooner if a fifth of the force is lost without effective damage to the target.
+    - With scaling enabled, /bug-advanced raid here scouts first by default. Add siege for a stronger assault, immediate to skip scouting, size=50 for a ceiling or strength=150 for 150% of the estimate.
+    - Use /bug-advanced status to see reported turrets, planned and committed fighters, contributing nests, waves and shortages.
+  Compatibility:
+    - Scaling starts off. Existing raid presets, settings, teams and recovery timers carry over. All parties still need eligible fighters and leave the configured defenders behind.
+---------------------------------------------------------------------------------------------------
 Version: 1.6.0
 Date: 2026-12-29
   Features:
