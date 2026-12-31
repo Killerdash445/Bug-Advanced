@@ -614,6 +614,12 @@ local function review(state, raid, lead, strength, range, tick, count, ready)
     damage = 1 - health / raid.objective.health
   end
   if tick >= raid.review then
+    if
+      raid.entry
+      and not combat.open_lane(state.surface, raid.front.breach, raid.entry, raid.objective.point)
+    then
+      return false
+    end
     raid.guns = intel.guns(lead.unit, raid.scale and scaling.gun_limit)
     if raid.guns >= 2 then
       lead.report = intel.observe(lead.unit, tick, options.targeting, raid.scale)
@@ -666,6 +672,44 @@ local function exploit(state, raid, lead, strength, count, power_sum, tick, gap)
   end
   tactics.push(state, raid, entities[index], report.sites[index], tick, gap)
   return true
+end
+
+local function press_breach(state, raid, lead, strength, count, ready, power_sum, tick)
+  if tactics.next_layer(state, raid, lead, tick, strength, count, ready) then
+    return true
+  end
+  local options = state.options
+  if not raid.scale or not options.targeting then
+    return exploit(state, raid, lead, strength, count, power_sum, tick)
+  end
+  if not tactics.can_press(raid, options, tick, strength, count, ready) then
+    return false
+  end
+  local report, entities = intel.beyond(lead.unit, tick, ready)
+  if not report then
+    return false
+  end
+  local point, first = raid.objective.point, raid.front.breach
+  local skip
+  for _ = 1, 2 do
+    local index =
+      S.inside(raid, report, lead.unit.position, options, power_sum, tick, state.fronts, nil, skip)
+    if not index then
+      return false
+    end
+    local target, site = entities[index], report.sites[index]
+    if
+      factions.opponent(state, target.force)
+      and combat.open_lane(lead.surface, first, point, site.point)
+    then
+      raid.entry = point
+      raid.guns, raid.review = report.guns, tick + S.threat_interval
+      tactics.push(state, raid, target, site, tick)
+      return true
+    end
+    skip = index
+  end
+  return false
 end
 
 local function reinforce(state, home, raid, lead, tick, count)
@@ -748,16 +792,14 @@ local function advance(state, raid, surface, tick)
     or (raid.front.donors and not donors_ready(state, raid.front.donors, tick))
     or (raid.front.gap and not options.openings)
     or (raid.depth and not options.sieges)
+    or (raid.entry and not options.targeting)
     or (raid.front.inside and not raid.front.gap and not options.sieges)
     or ((objective.extended or objective.kind == "turret") and not options.targeting)
   local keep = lead and not raid.recalled and tick < raid.deadline
   if keep and raid.target and not raid.target.valid then
     raid.complete = true
     keep = range <= D.sight ^ 2
-      and (
-        tactics.next_layer(state, raid, lead, tick, strength, count, ready)
-        or exploit(state, raid, lead, strength, count, power_sum, tick)
-      )
+      and press_breach(state, raid, lead, strength, count, ready, power_sum, tick)
   elseif keep then
     local press, repaired = review(state, raid, lead, strength, range, tick, count, ready)
     if not press then

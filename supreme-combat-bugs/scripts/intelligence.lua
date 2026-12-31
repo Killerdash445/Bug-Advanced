@@ -3,6 +3,7 @@ local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local memory = require("scripts.memory")
 local scaling = require("scripts.scaling")
+local S = require("scripts.strategy")
 local intel = { site_limit = 20 }
 
 local kinds = {
@@ -53,6 +54,13 @@ end
 
 local basic_rivals, strategic_rivals = with_nests(types), with_nests(strategic_types)
 kinds["unit-spawner"] = "industry"
+local facilities = {}
+for _, name in ipairs(strategic_types) do
+  if kinds[name] == "industry" then
+    facilities[#facilities + 1] = name
+  end
+end
+local rival_facilities = with_nests(facilities)
 
 local defenses = { "ammo-turret", "electric-turret", "fluid-turret", "turret" }
 
@@ -160,6 +168,57 @@ local function include_defences(unit, entities, goal, force)
   return combined
 end
 
+local function describe(entity, targeting)
+  local kind = kinds[entity.type]
+  local site = {
+    kind = kind,
+    point = entity.position,
+    type = entity.type,
+    extended = extended[entity.type],
+  }
+  if
+    (kind == "wall" or kind == "industry" or targeting and kind == "turret")
+    and entity.destructible
+  then
+    local health, maximum = entity.health, entity.max_health
+    if health and maximum and maximum > 0 then
+      site.health, site.integrity = health, health / maximum
+    end
+  end
+  return site
+end
+
+function intel.beyond(unit, tick, ready)
+  local entities = turrets(unit, scaling.gun_limit)
+  local guns = #entities
+  if guns == scaling.gun_limit or ready < guns * S.guard_ratio then
+    return
+  end
+  if guns == 0 then
+    local rule = factions.for_unit(unit)
+    entities = unit.surface.find_entities_filtered({
+      position = unit.position,
+      radius = D.sight,
+      type = rule and rule.all and rival_facilities or facilities,
+      force = rule and rule.targets or "player",
+      limit = intel.site_limit,
+    })
+  end
+  if #entities == 0 then
+    return
+  end
+  local sites = {}
+  for i, entity in ipairs(entities) do
+    local site = describe(entity, true)
+    if guns > 0 then
+      local target = entity.shooting_target
+      site.engaged = target and target.valid and target.force == unit.force
+    end
+    sites[i] = site
+  end
+  return { sites = sites, seen = tick, guns = guns }, entities
+end
+
 function intel.observe(unit, tick, targeting, scaled, goal)
   local rule = factions.for_unit(unit)
   local targets = targeting and strategic_types or types
@@ -184,20 +243,8 @@ function intel.observe(unit, tick, targeting, scaled, goal)
   end
   local sites = {}
   for i, entity in ipairs(entities) do
-    local candidate = kinds[entity.type]
-    local site = {
-      kind = candidate,
-      point = entity.position,
-      type = entity.type,
-      extended = extended[entity.type],
-    }
-    local armed = targeting and candidate == "turret"
-    if (candidate == "wall" or candidate == "industry" or armed) and entity.destructible then
-      local health, maximum = entity.health, entity.max_health
-      if health and maximum and maximum > 0 then
-        site.health, site.integrity = health, health / maximum
-      end
-    end
+    local site = describe(entity, targeting)
+    local candidate = site.kind
     sites[i] = site
     local range = D.distance(point, site.point)
     if priority[candidate] > priority[kind] or (candidate == kind and range < distance) then

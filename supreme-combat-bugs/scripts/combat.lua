@@ -101,6 +101,28 @@ local function obstructed(origin, target, walls, goal)
   return false
 end
 
+local structures = { "wall", "gate" }
+
+function combat.open_lane(surface, first, breach, goal)
+  local walls = surface.find_entities_filtered({
+    type = structures,
+    area = {
+      { math.min(first.x, breach.x, goal.x) - 0.5, math.min(first.y, breach.y, goal.y) - 0.5 },
+      { math.max(first.x, breach.x, goal.x) + 0.5, math.max(first.y, breach.y, goal.y) + 0.5 },
+    },
+    limit = cover_limit,
+  })
+  if #walls >= cover_limit then
+    return false
+  end
+  for _, wall in ipairs(walls) do
+    if D.distance(wall.position, first) < 0.5 or D.distance(wall.position, breach) < 0.5 then
+      return false
+    end
+  end
+  return not obstructed(first, breach, walls) and not obstructed(breach, goal, walls)
+end
+
 local function crowded(raid, member, point, distance)
   for _, other in ipairs(raid.members) do
     if other ~= member and not other.returning and not other.ranged and not other.joining then

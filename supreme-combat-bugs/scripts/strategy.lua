@@ -6,6 +6,7 @@ local S = {
   history_limit = 64,
   min_party = 2,
   guard_ratio = 3,
+  breach_range = 9,
   hive_minimum = 6,
   command_nests = 4,
   assembly_gap = 24,
@@ -389,7 +390,35 @@ function S.redirect(raid, report, point, options, strength, tick, fronts, repair
   return best and best.index
 end
 
-function S.inside(raid, report, position, options, strength, tick, fronts, gap)
+local function followup_score(site, report, point, options, strength, tick)
+  local score = rating(
+    site,
+    report,
+    point,
+    options.level,
+    strength,
+    tick,
+    options.targeting,
+    false,
+    report.guns
+  )
+  if not score or score < 24 then
+    return
+  end
+  if report.guns then
+    if site.engaged then
+      score = score + 50
+    elseif site.type == "roboport" then
+      score = score + 24
+    elseif site.type == "electric-pole" or site.type == "generator" then
+      score = score + 16
+    end
+    score = score - math.sqrt(D.distance(point, site.point))
+  end
+  return score
+end
+
+function S.inside(raid, report, position, options, strength, tick, fronts, gap, skip)
   local breach = gap or raid.objective.point
   local x, y = axes(raid.nest.position, breach)
   if not x or not report or not report.sites then
@@ -397,15 +426,19 @@ function S.inside(raid, report, position, options, strength, tick, fronts, gap)
   end
   local best
   for i, site in ipairs(report.sites) do
-    if site.kind == "industry" and D.distance(breach, site.point) <= 9 ^ 2 then
+    local candidate = site.kind == "industry" or report.guns and site.kind == "turret"
+    if
+      candidate
+      and i ~= skip
+      and D.distance(breach, site.point) <= S.breach_range ^ 2
+      and D.distance(position, site.point) <= D.sight ^ 2
+    then
       local dx, dy = site.point.x - breach.x, site.point.y - breach.y
       if x * dx + y * dy >= 1 and math.abs(x * dy - y * dx) <= 4 then
-        local score = rating(site, report, breach, options.level, strength, tick, options.targeting)
+        local score = followup_score(site, report, breach, options, strength, tick)
         if
           score
-          and score >= 24
           and stronger(best, site, score)
-          and D.distance(position, site.point) <= D.sight ^ 2
           and history(fronts, site, tick, tick, options.level, raid.front)
         then
           best = { index = i, score = score, point = site.point }

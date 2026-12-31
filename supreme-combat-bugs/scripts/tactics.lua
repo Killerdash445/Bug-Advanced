@@ -30,12 +30,37 @@ local function rally_point(nest, target)
   end
 end
 
+local function breach_leader(raid, options)
+  if not (raid.scale and raid.coordinated and options.spacing and options.sieges) then
+    return
+  end
+  if raid.objective.kind ~= "wall" then
+    return
+  end
+  local leader, strongest, weakest = nil, 0, math.huge
+  for _, member in ipairs(raid.members) do
+    if not member.wing and not member.ranged then
+      local health = member.unit.health
+      weakest = math.min(weakest, health)
+      if health > strongest then
+        leader, strongest = member.id, health
+      end
+    end
+  end
+  if strongest >= weakest * 2 then
+    return leader
+  end
+end
+
 local function march(state, home, raid, tick)
   raid.rally = nil
+  raid.leader = breach_leader(raid, state.options)
   for i, member in ipairs(raid.members) do
     local radius = state.options.level >= 3 and 6 + i % 3 or 7
     if raid.coordinated and member.ranged then
       radius = member.role == "siege" and D.sight - 1 or 9
+    elseif raid.leader then
+      radius = member.id == raid.leader and 3 or 9
     end
     local base = state.homes[S.home_id(raid, member)] or home
     member.wing = member.wing and state.options.flanking
@@ -133,6 +158,7 @@ function tactics.assemble(state, home, raid, ready, tick, release)
   local wing, melee, partner = false, false, false
   local observer, nearest = nil, math.huge
   local needs_front, needs_melee = false, false
+  local closing = false
   for index, member in ipairs(raid.members) do
     if member.wing and not options.flanking then
       member.wing = false
@@ -149,6 +175,9 @@ function tactics.assemble(state, home, raid, ready, tick, release)
     local p = member.unit.position
     local distance = D.distance(p, raid.objective.point)
     local close = distance <= D.sight ^ 2
+    if member.id == raid.leader then
+      closing = close and distance > 5 ^ 2
+    end
     if member.support then
       partner = partner or close
     elseif member.wing then
@@ -177,6 +206,19 @@ function tactics.assemble(state, home, raid, ready, tick, release)
     raid.wait_until = raid.wait_until or tick + (raid.scale and 360 or assembly_time)
     return tick < raid.wait_until and "wait" or "withdraw"
   end
+  if
+    closing
+    and options.spacing
+    and options.sieges
+    and raid.guns == 0
+    and raid.scale.guns == 0
+    and not raid.hit_until
+  then
+    raid.form_until = raid.form_until or tick + 60
+    if tick < raid.form_until then
+      return "wait"
+    end
+  end
   return "engage", observer
 end
 
@@ -204,22 +246,27 @@ function tactics.strike(state, raid, target, site, tick)
   end
 end
 
+function tactics.can_press(raid, options, tick, strength, count, ready)
+  return raid.scale
+    and options.sieges
+    and not raid.legacy
+    and not raid.redirected
+    and not raid.front.inside
+    and raid.front.breach
+    and raid.objective.kind == "wall"
+    and tick < raid.contact + siege_time
+    and tick - raid.progress <= 120
+    and count >= S.min_party
+    and count * 3 >= raid.started * 2
+    and ready * 3 >= count * 2
+    and strength >= count * 0.7
+    and not S.heavy_losses(raid)
+end
+
 function tactics.next_layer(state, raid, lead, tick, strength, count, ready)
   if
-    not raid.scale
-    or not state.options.sieges
-    or raid.redirected
-    or raid.front.inside
-    or not raid.front.breach
-    or raid.objective.kind ~= "wall"
-    or (raid.depth or 0) >= 2
-    or tick >= raid.contact + siege_time
-    or tick - raid.progress > 120
-    or count < S.min_party
-    or count * 3 < raid.started * 2
-    or ready * 3 < count * 2
-    or strength < count * 0.7
-    or S.heavy_losses(raid)
+    (raid.depth or 0) >= 2
+    or not tactics.can_press(raid, state.options, tick, strength, count, ready)
   then
     return false
   end

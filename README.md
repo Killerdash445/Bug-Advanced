@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.1</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.2</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -38,7 +38,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.6.1.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.6.2.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **100% aggression**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
@@ -149,6 +149,22 @@ up to two more walls or gates directly behind the first. Rebuild the gap or
 thin out the attackers and they can lose their chance. All layers share the
 same fighter budget and 20-second window from first contact.
 
+With **Spread crowded biters** and **Exploit own breaches** on, a mixed party
+can give a tougher biter up to one second to get in front at a wall. The party
+skips this wait when it spots a gun or takes a hit.
+
+**What happens after a breach?** With **Exploit own breaches** and
+**Prioritise infrastructure** on, a strong dynamic raid can choose one exposed
+target up to nine tiles behind the opening.
+
+- **Under fire**, raiders favour a turret targeting their team. They need at
+  least three fighters at the front per visible gun. If the best target is
+  blocked, they can check one alternative.
+- **Without visible guns**, they give extra weight to roboports, generators
+  and electric poles.
+- **Close the gap** and the party can break off. Bug Advanced limits the push
+  to one target. After the raid, Factorio can send the same bugs into combat again.
+
 The pressure preset and aggression adjust natural raids. Dynamic caps replace
 the ordinary fighter limits. Recovery and raid slots still apply. Admin orders
 keep their own sizing rules.
@@ -243,10 +259,10 @@ The first five switches are on by default. Their minimum levels still apply.
 
 | Map switch | Level | Effect |
 | --- | :---: | --- |
-| Prioritise infrastructure | 3 | Weigh exposed power, radar, repair and production sites. Strong parties may challenge a lone turret. |
+| Prioritise infrastructure | 3 | Weigh exposed defences, power and industry. Strong dynamic raids can attack a turret through their own breach. |
 | Coordinate attacks | 3 | Gather near the nest, stage spitters behind biters and wait briefly for both approaches. |
 | Flank defences | 3 | Approach from the less guarded side when the report shows uneven coverage. |
-| Exploit own breaches | 3 | Pursue one exposed building within nine tiles of a breach. Dynamic raids can also break through up to three aligned wall or gate layers in total. |
+| Exploit own breaches | 3 | Pursue one exposed target within nine tiles of a breach. Dynamic raids can also break through up to three aligned wall or gate layers in total. |
 | Send reinforcements | 4 | Ordinary raids can call one wave of up to two spare fighters. Dynamic raids can call several waves while making progress. |
 | Plan breaches and adapt | 3 | **Off by default.** Mix healthy melee and ranged fighters. With infrastructure targeting, consider what lies behind a thin wall. |
 
@@ -264,7 +280,7 @@ These Map switches start on and affect missions organised by Bug Advanced.
 | Map switch | Level | Effect |
 | --- | :---: | --- |
 | Find clear shots | 2 | A spitter can sidestep blocked shots when Bug Advanced handles spitter cover. |
-| Spread crowded biters | 2 | Biters behind the front line can try another angle. |
+| Spread crowded biters | 2 | Crowded biters can try another angle. In dynamic sieges, tougher biters can lead the approach. |
 | Use nearby openings | 3 | Exploit a gap within four tiles of the target. Each party can pursue at most one building through an opening. |
 | Leave stalled fights early | 1 | Withdraw after four seconds without progress. From level 3, sustained repairs can force a retreat. Turning this off keeps a six-second safety limit. |
 | Break off long chases | 2 | End a pursuit if the target travels more than six tiles from first contact. Sight, time and territory limits still apply. |
@@ -572,7 +588,14 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
-- **Upgrading to 1.6.1** — Dynamic raids start off. Existing [team settings](#ai-teams), species settings, orders and cooldowns carry over. Saves from before 1.6.0 keep the original `enemy` against `player` pairing.
+- **From 1.6.1 to 1.6.2** — You can save during a raid. Stop the server, back up the
+  save and replace the ZIP on the server and clients. Keep the mod enabled. Active
+  parties resume with their remaining time and fighter limits. They break off if
+  a target becomes friendly. Existing [team settings](#ai-teams), species settings
+  and cooldowns carry over.
+- **Dynamic raids** stay off unless you enabled them. For the new follow-up tactics,
+  check **Exploit own breaches** and **Prioritise infrastructure**.
+  Saves from before 1.6.0 keep the original `enemy` against `player` pairing.
 - **Upgrading from before 1.5.5** — Existing levels and aggression settings carry over. The new
   switches take effect at level 4 or 5 when their prerequisites are enabled. Turn off
   **Hive intelligence** to keep sharing limited to one neighbour. Turn off **Advanced

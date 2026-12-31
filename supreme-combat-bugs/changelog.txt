@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.2
+Date: 2026-12-30
+  Features:
+    - After breaking through, strong dynamic raids can attack one exposed turret. They favour guns targeting their force and check one alternative target if their first choice is blocked.
+    - When no guns are visible, raiders give extra priority to exposed roboports, generators and power poles. Rebuilding the breach can cut the attack short.
+    - With Spread crowded biters and Exploit own breaches enabled, mixed dynamic raids can give a tougher melee fighter a head start at the wall.
+  Balancing:
+    - The push needs at least three fighters at the front per visible gun. The original fighter budget, siege deadline and recovery still apply.
+  Compatibility:
+    - Uses the existing Dynamic raid scaling, Coordinate attacks, Exploit own breaches and Prioritise infrastructure settings. No new dependencies or changes to defaults.
+---------------------------------------------------------------------------------------------------
 Version: 1.6.1
 Date: 2026-12-30
   Features:
