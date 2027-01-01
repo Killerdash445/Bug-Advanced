@@ -1,4 +1,5 @@
 local D = require("scripts.decisions")
+local colonies = require("scripts.colonies")
 local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local species = require("scripts.catalog")
@@ -51,6 +52,7 @@ function worlds.pause(state, tick)
   if state.paused then
     return
   end
+  colonies.clear(state)
   raids.cancel(state, tick)
   for i = #state.jobs, 1, -1 do
     missions.release(state, i, tick)
@@ -69,6 +71,7 @@ end
 
 function worlds.remove_home(state, index)
   local id = table.remove(state.order, index)
+  colonies.clear(state, state.homes[id])
   hive.remove(state, state.homes[id])
   state.homes[id] = nil
   if state.distress == id then
@@ -368,7 +371,9 @@ function worlds.update(tick, budget, discover, inspect, completed)
   if source then
     source.probes = available
     inspect(source, source.surface, tick, worlds.capacity(source))
+    available = source.probes
   end
+  colonies.update(tick, available)
 end
 
 return worlds

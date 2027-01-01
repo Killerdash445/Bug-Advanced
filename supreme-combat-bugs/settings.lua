@@ -119,14 +119,14 @@ data:extend({
   number("raid-per-nest", "e6", 15, 1, 32),
   number("attacker-limit", "e7", 250, 2, 500),
 
-  switch("targeting", "f1"),
-  switch("flanking", "f2"),
-  switch("sieges", "f3"),
-  switch("raid-planning", "f4", "runtime-global", false),
+  switch("reinforcements", "f1"),
+  number("raid-waves", "f2", 3, 0, 5),
+  number("raid-reserve", "f3", 25, 0, 50),
 
-  switch("reinforcements", "g1"),
-  number("raid-waves", "g2", 3, 0, 5),
-  number("raid-reserve", "g3", 25, 0, 50),
+  switch("targeting", "g1"),
+  switch("flanking", "g2"),
+  switch("sieges", "g3"),
+  switch("raid-planning", "g4", "runtime-global", false),
 
   switch("scouts", "h1"),
   number("scout-range", "h2", 64, 32, 128),
@@ -139,6 +139,14 @@ data:extend({
   switch("sharing", "j1"),
   switch("hive-intelligence", "j2"),
   switch("assistance", "j3"),
+
+  number("colony-activity", "j4", 2, 0, 5),
+  switch("colony-reactions", "j5"),
+  switch("colony-gatherings", "j6"),
+  number("colony-memory", "j7", 3, 1, 10),
+  number("colony-radius", "j8", 48, 16, 96),
+  number("colony-size", "j9", 5, 2, 8),
+  number("colony-limit", "ja", 40, 1, 80),
 
   switch("spitter-positioning", "k1"),
   switch("melee-spacing", "k2"),

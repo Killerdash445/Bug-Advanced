@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.3</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.8</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -18,6 +18,7 @@
   <a href="https://mods.factorio.com/mod/supreme-combat-bugs"><strong>Mod Portal</strong></a> &nbsp;·&nbsp;
   <a href="#quick-start">Setup</a> &nbsp;·&nbsp;
   <a href="#intelligence-and-settings">Settings</a> &nbsp;·&nbsp;
+  <a href="#living-colonies">Living colonies</a> &nbsp;·&nbsp;
   <a href="#aggression">Aggression</a> &nbsp;·&nbsp;
   <a href="#how-raids-work">Raids</a> &nbsp;·&nbsp;
   <a href="#dynamic-raids">Dynamic sizing</a> &nbsp;·&nbsp;
@@ -38,7 +39,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.6.3.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.6.8.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **100% aggression**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
@@ -57,10 +58,16 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 
 ## Intelligence and settings
 
-Search for `raid` in **Mod settings** to see the raid controls together. Use
-**Raid pressure** for frequency and **Dynamic raid scaling** for larger attacks.
-The three **Custom** limits apply only to the Custom preset. Clear the search to
-see **Intelligence**, server **Limits**, **Coverage** and **Species** under **Map**.
+Pick a tab in **Mod settings**, then search for the topic you want to change.
+
+| Tab | Search | What to look for |
+| --- | --- | --- |
+| Map | `colony` | [Local reactions and gatherings](#living-colonies), including the save-wide limit |
+| Map | `raid` | Pressure, party size, reinforcements and tactics. The three **Custom** limits need the Custom preset. |
+| Map | `patrol` | Nest patrols, range, pursuit and the shared scout limit |
+| Map | `limit` | Limits on raid fighters, colony activity, scout trips and route checks |
+| Startup | `acid` | Which targets take damage from acid pools |
+| Per player | `sightings` | Personal alerts for scouts and patrols |
 
 Under **Map → Bug Advanced**, choose **Intelligence · Level (0–5)**. Each level adds to
 the previous one. Individual switches let you turn off tactics you don't want.
@@ -78,6 +85,31 @@ the previous one. Individual switches let you turn off tactics you don't want.
 each team and surface. The level starts at 1 and rises at **20%, 40%, 60% and 80%** evolution.
 Automatic minimum and maximum constrain the result. A manual **0** always takes priority.
 This setting reads evolution without changing it.
+
+### Living colonies
+
+Watch a nest between attacks. A few bugs may walk in from different directions, linger
+near one another and drift back out. A returning scout or surviving raiders can draw
+a crowd. A damaged nest calls the meeting off.
+
+| Map setting | Default | Effect |
+| --- | --- | --- |
+| Colony activity | **2 / 5** | Higher levels shorten the wait between visits. **0** switches off both behaviours. |
+| Environmental reactions | **On** | Nearby combat, explosion damage, approaching vehicles, rising pollution, damaged defences or a lost nest can draw an investigation. |
+| Hive gatherings | **On** | Groups of spare defenders meet briefly near home. |
+| Disturbance memory | **3 min** | Repeated disturbances in the same area get more attention. The effect fades. |
+| Investigation radius | **48 tiles** | How far the nest can notice activity. Investigators stay close to home. |
+| Max bugs per gathering | **5** | A meeting needs at least two bugs after the defender reserve. |
+| Active limit across the save | **40** | Counts bugs investigating, gathering and returning across all managed teams and surfaces. |
+
+Keep intelligence at **1 or higher** and enable scouts or patrols. At level 4+, **Share
+local reports** also lets a nest pass a warning to one neighbour. A disturbance can
+influence a patrol's route. It cannot substitute for a scout or patrol returning with
+a raid report.
+
+**On busy saves**, returning visitors get priority over new departures. The active
+limit is a ceiling across the save. Lower it to reduce background work. Increasing
+the defender reserve ends current visits and leaves military orders in place.
 
 ### Aggression
 
@@ -98,7 +130,7 @@ These are minimum waits in game time. Existing timers and raids keep their origi
 Set **Intelligence** to **0** to stop all Bug Advanced missions.
 
 **For a gentler start**, set **Base** to **50%**, enable **Scale aggression with evolution**,
-set **Target aggression** to **150%** and **Reach target at evolution** to **80%**. Aggression rises
+set **Target aggression** to **150%** and **Evolution for target aggression** to **80%**. Aggression rises
 evenly to **100%** at 40% evolution and holds at **150%** from 80% onwards. A target below
 the base makes nests calmer as evolution rises. Leave scaling off to keep the base fixed.
 
@@ -138,10 +170,10 @@ Turret counts describe what the scout saw. Unarmed turrets count too.
 | Setting | Default | How it changes the fight |
 | --- | ---: | --- |
 | Scout marked raid targets first | On | `raid here` sends a scout. Use `immediate` to skip the scout. |
-| Minimum / maximum fighters per raid | 6 / 100 | Raise the maximum up to 250. The minimum cannot exceed it. |
+| Dynamic raid minimum / maximum | 6 / 100 | Raise the maximum up to 250. The minimum cannot exceed it. |
 | Nests checked per raid / raid fighters per nest | 8 / 15 | Check up to 16 nearby nests. Each can send up to 32 after retaining its garrison. |
 | Reinforcement attempts / fighters in reserve | 3 / 25% | With **Send raid reinforcements** at level 4+, keep some fighters at home for a prolonged fight. Set either to zero to send the whole party together. |
-| Active raid fighters across the save | 250 | Share capacity across teams and surfaces, including returning fighters. |
+| Raid fighter limit across the save | 250 | Share capacity across teams and surfaces, including returning fighters. |
 
 For automatic raids, a long wall with a damaged section can draw a small party.
 If the scout saw no covering turrets or second layer at the chosen point, the
@@ -193,7 +225,7 @@ the fight. Once fighters return home, Factorio can assign them to its own attack
 | Defenders to keep at home | 3 | 0–20 | Eligible idle defenders each nest must retain, including during admin raids. |
 | Admin raid size | 16 | 2–24 | Limit for ordinary coordinated admin raids without `size`. With dynamic scaling, this sets the starting estimate for an immediate raid without a report. |
 | Active scouts and patrols | 12 | 1–32 | Shared across surfaces, including guards and return trips. |
-| Route checks per 10 ticks | 3 | 1–8 | Shared checks for scouting, raids, hazards and combat positioning. |
+| Route check limit per 10 ticks | 3 | 1–8 | Shared checks for scouting, raids, hazards and combat positioning. Colony activity uses spare checks. |
 
 Nearby fighters from the same nest can reuse a short route when their unit type and
 destination match. A stalled fighter still tries its own detour. When raids use up
@@ -201,7 +233,7 @@ the route budget, waiting scouts and patrols take turns getting a check. On busy
 surfaces, the mod scans fewer map chunks at a time after finding the first nest.
 
 For a busy save, lower **Active scouts and patrols** first. Existing trips can finish.
-Reduce **Route checks per 10 ticks** to limit collision checks. A smaller budget can delay
+Reduce **Route check limit per 10 ticks** to limit collision checks. A smaller budget can delay
 a detour. Bugs continue walking between checks.
 
 The mod tracks up to 192 nests across all selected surfaces. Switch off **Enable raids**
@@ -249,7 +281,7 @@ the longer wait between trips. Manual orders keep their usual rules.
 At **level 5**, **Learn from outcomes** remembers up to eight raid results per nest.
 With advanced scouting, a nest needs a fresh local sighting before retrying a target
 where defenders repaired damage, turrets drove it back or repeated attacks failed.
-Success can draw scouts back to a breach. **Memory** ranges from 1 to 30 game minutes
+Success can draw scouts back to a breach. **Tactical memory** ranges from 1 to 30 game minutes
 and defaults to 10. Its effect fades over time.
 
 **Joint raids** require **Share local reports**, **Coordinate raids** and **Flank defences**.
@@ -284,11 +316,11 @@ These Map switches start on and affect missions organised by Bug Advanced.
 
 | Map switch | Level | Effect |
 | --- | :---: | --- |
-| Find clear shots | 2 | A spitter can sidestep blocked shots when Bug Advanced handles spitter cover. |
+| Spitters seek clear shots | 2 | A spitter can sidestep blocked shots when Bug Advanced handles spitter cover. |
 | Spread crowded biters | 2 | Crowded biters can try another angle. In dynamic sieges, tougher biters can lead the approach. |
 | Use nearby openings | 3 | Exploit a gap within four tiles of the target. Each party can pursue at most one building through an opening. |
 | Leave stalled fights early | 1 | Withdraw after four seconds without progress. From level 3, sustained repairs can force a retreat. Turning this off keeps a six-second safety limit. |
-| Break off long chases | 2 | End a pursuit if the target travels more than six tiles from first contact. Sight, time and territory limits still apply. |
+| Patrols break off long chases | 2 | End a pursuit if the target travels more than six tiles from first contact. Sight, time and territory limits still apply. |
 | Send wounded raiders home | 1 | Fighters at 30% health or less head home during combat. |
 | Compare routes | 2 | Check local obstacles and known danger, then remember bends on the way home. |
 | Avoid acid and fire | 2 | With **Compare routes** on, try short detours around harmful acid pools and ground fire during travel and on the way home. |
@@ -518,7 +550,7 @@ The default is **vanilla biters and spitters on Nauvis**. Choose your coverage u
 | Automatic | Enable **Detect additional species**. This takes precedence and checks the actual offspring of each nest type, including supported families. |
 
 **Trying a new enemy mod?** Test a save copy. Run `/bug-advanced compatibility` and
-`/bug-advanced species ignored`. Use **Excluded unit names** or **Excluded nest names**
+`/bug-advanced species ignored`. Use **Exclude species by unit name** or **Exclude species by nest name**
 for exceptions. Enter exact prototype names, separated by commas. Exclusions work in
 every mode. Affected missions end and raid recovery still applies.
 
@@ -593,6 +625,9 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
+- **Updating to 1.6.8** — Living colonies start at activity **2** on existing saves.
+  Search for `colony` on **Map** and choose **0** to keep the previous idle behaviour.
+  Your existing raid limits, intelligence and personal alerts retain their saved values.
 - **From 1.6.2 to 1.6.3** — Settings have moved. **Launch from reports** is now
   **Enable raids**. Your existing values, limits and personal alerts carry over.
 - **From 1.6.1 to 1.6.2** — You can save during a raid. Stop the server, back up the

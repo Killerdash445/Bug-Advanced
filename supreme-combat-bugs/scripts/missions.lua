@@ -463,6 +463,9 @@ function missions.step(state, job, tick, options)
   end
   if job.phase == "home" and D.distance(unit.position, nest.position) <= 6 ^ 2 then
     job.returned = true
+    if job.role == "scout" and not job.recalled and options.colony and options.colony.gather then
+      home.welcome = { kind = "scout", tick = tick, point = unit.position }
+    end
     if not request or not request.chain then
       intel.deliver(home, job, tick)
     end

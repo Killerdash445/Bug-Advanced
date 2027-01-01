@@ -1,5 +1,6 @@
 local admin = require("scripts.admin")
 local catalog = require("scripts.catalog")
+local colonies = require("scripts.colonies")
 local D = require("scripts.decisions")
 local factions = require("scripts.factions")
 local hive = require("scripts.hive")
@@ -8,6 +9,7 @@ local missions = require("scripts.missions")
 local raids = require("scripts.raids")
 local S = require("scripts.strategy")
 local raid_scaling = require("scripts.scaling")
+local signals = require("scripts.signals")
 local species = require("scripts.species")
 local worlds = require("scripts.worlds")
 
@@ -33,6 +35,7 @@ local function options(surface, source)
     hive_limit = math.min(hive_limit, limits.size)
   end
   return {
+    colony = colonies.settings(s),
     automatic = automatic,
     aggression = D.aggression(
       s["scb-aggression"].value,
@@ -130,6 +133,7 @@ local function configure(rebuild)
   )
   storage.recheck_forces = nil
   worlds.configure(primary, selected, storage.catalog, refresh, game.tick, storage.factions.list)
+  colonies.configure(rebuild)
 end
 
 local function initialise()
@@ -237,6 +241,9 @@ local function notice(nest, attacker)
   local home = register(state, nest, game.tick)
   if home and attacker then
     home.alarm = game.tick + 1800
+    if home.circle then
+      home.circle.cancelled = true
+    end
     home.patrol_next = true
     if
       state.options.assistance
@@ -291,6 +298,7 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
   end
   state.home_cursor = index + 1
   hive.track(state, home)
+  signals.observe(state, home, tick)
   if home.reports[1] or home.losses or home.lessons or home.signal or home.defending then
     intel.expire(home, state.options, tick)
   end
@@ -310,7 +318,11 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
       missions.assist(state, defended, tick)
     end
   end
-  if home.active or home.raid or tick < home.due or tick < (home.defending or 0) then
+  if home.active or home.raid or tick < (home.defending or 0) then
+    return
+  end
+  if tick < home.due then
+    colonies.visit(state, home, tick)
     return
   end
   local scan = launch and home.reports[1] and {}
@@ -326,6 +338,9 @@ local function inspect_home(state, surface, tick, other_jobs, launch)
     end
   else
     home.due = tick + 60
+  end
+  if not home.active then
+    colonies.visit(state, home, tick)
   end
 end
 
@@ -396,10 +411,22 @@ script.on_event(defines.events.on_biter_base_built, function(event)
 end)
 
 script.on_event(defines.events.on_entity_damaged, function(event)
-  if event.force then
+  if event.entity.valid and event.entity.type == "unit-spawner" and event.force then
     notice(event.entity, event.force)
   end
-end, { { filter = "type", type = "unit-spawner" } })
+  signals.damage(event)
+end, {
+  { filter = "type", type = "unit-spawner" },
+  { filter = "damage-type", type = "explosion" },
+  { filter = "type", type = "wall" },
+  { filter = "type", type = "gate" },
+  { filter = "turret" },
+})
+
+script.on_event(defines.events.on_entity_died, signals.loss, {
+  { filter = "type", type = "unit-spawner" },
+  { filter = "type", type = "unit" },
+})
 
 script.on_event(
   { defines.events.on_pre_surface_deleted, defines.events.on_pre_surface_cleared },

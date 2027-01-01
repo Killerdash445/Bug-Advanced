@@ -367,6 +367,15 @@ local function recover(state, raid, id, tick)
     home.due = tick + D.cooldown
     home.protected_until = raid.front.ready
     home.recovery = raid.front.ready
+    local colony = state.options.colony
+    if colony and colony.gather and not raid.recalled then
+      local survivors = raid.returns and raid.returns[id]
+      local losses = raid.losses or 0
+      if survivors or losses > 0 then
+        local heavy = S.heavy_losses(raid)
+        home.welcome = { kind = heavy and "recovery" or "return", tick = tick }
+      end
+    end
     memory.outcome(home, raid, tick, state.options)
   end
 end

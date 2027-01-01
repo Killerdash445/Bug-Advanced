@@ -2,6 +2,7 @@ local D = require("scripts.decisions")
 local factions = require("scripts.factions")
 local hive = require("scripts.hive")
 local memory = require("scripts.memory")
+local signals = require("scripts.signals")
 local scaling = require("scripts.scaling")
 local S = require("scripts.strategy")
 local intel = { site_limit = 20 }
@@ -64,19 +65,23 @@ local rival_facilities = with_nests(facilities)
 
 local defenses = { "ammo-turret", "electric-turret", "fluid-turret", "turret" }
 
-local function turrets(unit, limit)
+local function turret_filter(unit, limit)
   local rule = factions.for_unit(unit)
-  return unit.surface.find_entities_filtered({
+  return {
     position = unit.position,
     radius = D.sight,
     force = rule and rule.targets or "player",
     type = defenses,
     limit = limit,
-  })
+  }
+end
+
+local function turrets(unit, limit)
+  return unit.surface.find_entities_filtered(turret_filter(unit, limit))
 end
 
 function intel.guns(unit, limit)
-  return #turrets(unit, limit or 2)
+  return unit.surface.count_entities_filtered(turret_filter(unit, limit or 2))
 end
 
 local barriers = { "wall", "gate" }
@@ -407,6 +412,7 @@ function intel.route(home, patrol, radius, tick, options, state, samples)
     end
     if pollution then
       local score = D.score(point, pollution, home.reports, tick, patrol)
+      score = score + signals.bias(home, point, tick, patrol)
       if not patrol then
         score = score + memory.bias(home, options, point, tick, index % 8)
         if options.hive then
@@ -429,19 +435,22 @@ function intel.route(home, patrol, radius, tick, options, state, samples)
 end
 
 function intel.alert(state, job, tick)
-  local point = job.unit.position
-  local chunk = { x = math.floor(point.x / 32), y = math.floor(point.y / 32) }
   local all = state.rule and state.rule.all
   local players = all and game.connected_players or game.forces.player.connected_players
-  if
-    #players == 0 or not all and not game.forces.player.is_chunk_visible(job.unit.surface, chunk)
-  then
+  if #players == 0 then
+    return
+  end
+  local point = job.unit.position
+  local chunk = { x = math.floor(point.x / 32), y = math.floor(point.y / 32) }
+  if not all and not game.forces.player.is_chunk_visible(job.unit.surface, chunk) then
     return
   end
   for _, player in pairs(players) do
-    local mode = settings.get_player_settings(player)["scb-contact-alerts"].value
+    local due = state.alerts[player.index]
+    local mode = (not due or tick >= due)
+      and settings.get_player_settings(player)["scb-contact-alerts"].value
     if
-      D.notify(mode, job.role, tick, state.alerts[player.index])
+      D.notify(mode, job.role, tick, due)
       and (
         not all
         or factions.opponent(state, player.force)

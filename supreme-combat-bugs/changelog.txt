@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.8
+Date: 2027-01-01
+  Features:
+    - Living colonies use spare defenders to investigate nearby fighting, explosions that cause damage, approaching vehicles, rising pollution, damaged defences and lost nests.
+    - Small groups meet near home, pause and disperse. A returning scout, a warning from a neighbour or the end of a raid can bring bugs together.
+    - Recent disturbances can influence a patrol's route. Only reports carried home can start automatic raids.
+  Changes:
+    - Search for "colony" under Map to find activity, reactions, gatherings, memory, investigation radius, gathering size and the shared limit. Activity starts at 2 out of 5. Set it to 0 to turn both behaviours off.
+    - Grouped reinforcements with raid sizes and made settings for intelligence, patrols, acid pools and other topics easier to find.
+    - Ambient activity uses existing bugs and spare route checks. Defenders, scouts and raids take priority. Existing settings and dependencies are unchanged.
+    - Returning visitors get priority over new departures. Busy colonies limit how many bugs wait to set off and reuse spare movement checks when another job takes over.
+    - Reduced repeated order reads and counted nearby turrets without collecting their entities when only the total is needed.
+  Bugfixes:
+    - Raising the defender reserve now releases existing colony assignments immediately without cancelling military orders.
+---------------------------------------------------------------------------------------------------
 Version: 1.6.3
 Date: 2026-12-31
   Changes:
