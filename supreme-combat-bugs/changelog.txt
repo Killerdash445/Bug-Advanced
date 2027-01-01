@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.3
+Date: 2026-12-31
+  Changes:
+    - Grouped related mod settings, moved raid controls nearer the top and added help for each preset and alert option.
+    - Renamed Launch from reports to Enable raids. The switch controls both automatic raids and admin raid commands.
+    - Searching for "raid" now also finds Coordinate raids, custom recovery, scouting for marked targets, fighter limits and reinforcements.
+    - Clarified the requirements for dynamic raids and reinforcements. Existing settings, defaults and combat behaviour stay the same.
+---------------------------------------------------------------------------------------------------
 Version: 1.6.2
 Date: 2026-12-30
   Features:

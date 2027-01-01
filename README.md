@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.2</strong></a> ·
+  <a href="supreme-combat-bugs/changelog.txt"><strong>v1.6.3</strong></a> ·
   Factorio <strong>2.1.25+</strong> (2.1 series) ·
   <strong>No other mods required</strong> ·
   <a href="LICENSE">MIT</a>
@@ -38,7 +38,7 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 ## Quick start
 
 1. **Back up your save.** Install **Bug Advanced** from the Mods menu or place
-   `supreme-combat-bugs_1.6.2.zip` in your mods folder without extracting it.
+   `supreme-combat-bugs_1.6.3.zip` in your mods folder without extracting it.
    Use the same mod versions and startup settings on the server and all clients.
 2. **Start on Nauvis.** Defaults are **Intelligence 3**, **100% aggression**, **Standard** pressure and
    **Unchanged** combat stats. Vanilla enemy nests can start scouting as your pollution spreads.
@@ -52,10 +52,15 @@ defenders. Factorio still runs its own attacks, expansion, evolution and movemen
 
 > [!TIP]
 > **Want smarter attacks with time to rebuild?** Try level **4**, **Relaxed** pressure
-> and **Raids · Plan breaches and adapt**. Leave **Combat stats** at **Unchanged**.
+> and **Plan breaches and adapt**. Leave **Combat stats** at **Unchanged**.
 > With dynamic scaling off, two nests can coordinate a raid and share up to three fighters.
 
 ## Intelligence and settings
+
+Search for `raid` in **Mod settings** to see the raid controls together. Use
+**Raid pressure** for frequency and **Dynamic raid scaling** for larger attacks.
+The three **Custom** limits apply only to the Custom preset. Clear the search to
+see **Intelligence**, server **Limits**, **Coverage** and **Species** under **Map**.
 
 Under **Map → Bug Advanced**, choose **Intelligence · Level (0–5)**. Each level adds to
 the previous one. Individual switches let you turn off tactics you don't want.
@@ -69,7 +74,7 @@ the previous one. Individual switches let you turn off tactics you don't want.
 | **4** | Scouts can follow walls and check a neighbour’s warning. Nests can raid together, send reinforcements and lend a guard. |
 | **5** | Nests remember repairs, defended routes, losses and breaches. They can send a scout back before risking another raid. |
 
-**Scale with evolution** is off by default. Turn it on to select the level separately for
+**Scale intelligence with evolution** is off by default. Turn it on to select the level separately for
 each team and surface. The level starts at 1 and rises at **20%, 40%, 60% and 80%** evolution.
 Automatic minimum and maximum constrain the result. A manual **0** always takes priority.
 This setting reads evolution without changing it.
@@ -92,8 +97,8 @@ These are minimum waits in game time. Existing timers and raids keep their origi
 **0%** leaves scouting, patrols, admin orders and Factorio's own attacks available.
 Set **Intelligence** to **0** to stop all Bug Advanced missions.
 
-**For a gentler start**, set **Base** to **50%**, enable **Aggression · Scale with evolution**,
-set **Target** to **150%** and **Reach target at evolution** to **80%**. Aggression rises
+**For a gentler start**, set **Base** to **50%**, enable **Scale aggression with evolution**,
+set **Target aggression** to **150%** and **Reach target at evolution** to **80%**. Aggression rises
 evenly to **100%** at 40% evolution and holds at **150%** from 80% onwards. A target below
 the base makes nests calmer as evolution rises. Leave scaling off to keep the base fixed.
 
@@ -121,8 +126,8 @@ mission ends. Recovery then applies to the participating nests and nearby target
 
 ### Dynamic raids
 
-To let a fortified wall draw a larger attack, enable **Map → Bug Advanced → Raids ·
-Dynamic raid scaling**. Choose intelligence **3–5** and enable **Coordinate attacks**.
+To let a fortified wall draw a larger attack, enable **Map → Bug Advanced →
+Dynamic raid scaling**. Choose intelligence **3–5** and enable **Coordinate raids**.
 Scaling starts off, including on existing worlds.
 
 Try `/bug-advanced raid here siege focus=wall` on a **copy of your save**. A scout
@@ -132,11 +137,11 @@ Turret counts describe what the scout saw. Unarmed turrets count too.
 
 | Setting | Default | How it changes the fight |
 | --- | ---: | --- |
-| Scout marked targets first | On | `raid here` sends a scout. Use `immediate` to skip the scout. |
-| Minimum party / maximum fighters | 6 / 100 | Raise the maximum up to 250. The minimum cannot exceed it. |
-| Nests checked / fighters per nest | 8 / 15 | Check up to 16 nearby nests. Each can send up to 32 after retaining its garrison. |
-| Reinforcement attempts / hold back | 3 / 25% | With **Send reinforcements** at level 4+, keep some fighters at home for a prolonged fight. Set either to zero to send the whole party together. |
-| Active fighters across the save | 250 | Share capacity across teams and surfaces, including returning fighters. |
+| Scout marked raid targets first | On | `raid here` sends a scout. Use `immediate` to skip the scout. |
+| Minimum / maximum fighters per raid | 6 / 100 | Raise the maximum up to 250. The minimum cannot exceed it. |
+| Nests checked per raid / raid fighters per nest | 8 / 15 | Check up to 16 nearby nests. Each can send up to 32 after retaining its garrison. |
+| Reinforcement attempts / fighters in reserve | 3 / 25% | With **Send raid reinforcements** at level 4+, keep some fighters at home for a prolonged fight. Set either to zero to send the whole party together. |
+| Active raid fighters across the save | 250 | Share capacity across teams and surfaces, including returning fighters. |
 
 For automatic raids, a long wall with a damaged section can draw a small party.
 If the scout saw no covering turrets or second layer at the chosen point, the
@@ -186,7 +191,7 @@ the fight. Once fighters return home, Factorio can assign them to its own attack
 | Scout distance | 64 | 32–128 tiles | How far scouts travel to observe. Level 1 caps their destination at 32 tiles. |
 | Patrol radius | 32 | 16–48 tiles | Patrol waypoints and pursuit boundary. Level 1 caps destinations at 32 tiles. |
 | Defenders to keep at home | 3 | 0–20 | Eligible idle defenders each nest must retain, including during admin raids. |
-| Automatic raid size limit | 16 | 2–24 | Limit for ordinary coordinated admin raids without `size`. With dynamic scaling, this sets the starting estimate for an immediate raid without a report. |
+| Admin raid size | 16 | 2–24 | Limit for ordinary coordinated admin raids without `size`. With dynamic scaling, this sets the starting estimate for an immediate raid without a report. |
 | Active scouts and patrols | 12 | 1–32 | Shared across surfaces, including guards and return trips. |
 | Route checks per 10 ticks | 3 | 1–8 | Shared checks for scouting, raids, hazards and combat positioning. |
 
@@ -199,7 +204,7 @@ For a busy save, lower **Active scouts and patrols** first. Existing trips can f
 Reduce **Route checks per 10 ticks** to limit collision checks. A smaller budget can delay
 a detour. Bugs continue walking between checks.
 
-The mod tracks up to 192 nests across all selected surfaces. Switch off **Launch from reports**
+The mod tracks up to 192 nests across all selected surfaces. Switch off **Enable raids**
 to recall raiders while keeping reconnaissance active. Switching off both **Send scouts** and
 **Patrol nest approaches** releases all managed bugs and clears reports. Recovery timers remain.
 
@@ -225,7 +230,7 @@ without telling the nest what killed it.
 
 ### How the hive learns
 
-At **level 4**, open **Settings → Mod settings → Map → Bug Advanced**. Both new switches
+At **level 4**, open **Settings → Mod settings → Map → Bug Advanced**. Both switches
 start on. They use the existing mission limits and leave raid size and aggression alone.
 
 | Map switch | What you’ll see |
@@ -247,7 +252,7 @@ where defenders repaired damage, turrets drove it back or repeated attacks faile
 Success can draw scouts back to a breach. **Memory** ranges from 1 to 30 game minutes
 and defaults to 10. Its effect fades over time.
 
-**Joint raids** require **Share local reports**, **Coordinate attacks** and **Flank defences**.
+**Joint raids** require **Share local reports**, **Coordinate raids** and **Flank defences**.
 Survivors walk back to their own nests. With patrols and **Assist nearby nests** enabled,
 an attacked nest can borrow one spare guard. Hive intelligence lets it try another
 neighbour if the closest one cannot spare a guard.
@@ -260,10 +265,10 @@ The first five switches are on by default. Their minimum levels still apply.
 | Map switch | Level | Effect |
 | --- | :---: | --- |
 | Prioritise infrastructure | 3 | Weigh exposed defences, power and industry. Strong dynamic raids can attack a turret through their own breach. |
-| Coordinate attacks | 3 | Gather near the nest, stage spitters behind biters and wait briefly for both approaches. |
+| Coordinate raids | 3 | Gather near the nest, stage spitters behind biters and wait briefly for both approaches. |
 | Flank defences | 3 | Approach from the less guarded side when the report shows uneven coverage. |
 | Exploit own breaches | 3 | Pursue one exposed target within nine tiles of a breach. Dynamic raids can also break through up to three aligned wall or gate layers in total. |
-| Send reinforcements | 4 | Ordinary raids can call one wave of up to two spare fighters. Dynamic raids can call several waves while making progress. |
+| Send raid reinforcements | 4 | Ordinary raids can call one wave of up to two spare fighters. Dynamic raids can call several waves while making progress. |
 | Plan breaches and adapt | 3 | **Off by default.** Mix healthy melee and ranged fighters. With infrastructure targeting, consider what lies behind a thin wall. |
 
 With planning enabled at level 4 or 5, a single-nest party can switch targets **once** if
@@ -318,14 +323,14 @@ finish a mission.
 **Want larger attacks?** Enable [dynamic raid scaling](#dynamic-raids) first.
 Intelligence level 5 alone keeps the ordinary fighter limits.
 
-**With dynamic scaling off**, at level 3 or higher with **Coordinate attacks**
+**With dynamic scaling off**, at level 3 or higher with **Coordinate raids**
 on, omit `size` to call on up to four nearby nests. Each sends healthy spare fighters,
 gathers for longer trips and marches towards the same objective. Survivors return to
 their own nests. The whole group uses one raid slot.
 
 With default settings, expect **6–16 fighters**. If fewer than six are available, the
-command explains why nobody left. Choose **Map → Bug Advanced → Commands · Automatic
-raid size limit** to change the total. A limit below six also lowers the minimum.
+command explains why nobody left. Choose **Map → Bug Advanced → Admin raid size**
+to change the total. A limit below six also lowers the minimum.
 Below level 3 or with coordination off, the ordinary raid preset applies.
 
 **Want a smaller party?** Use `/bug-advanced raid here size=2`. To scout before
@@ -381,7 +386,7 @@ mission can run on a surface at a time.
   increases the estimate by half and always scouts a marked target. Use `strength`
   for a percentage instead of `size`. A set size overrides the siege estimate.
 - `immediate` skips the scout at a marked location. Without a report, the hive
-  starts from **Automatic raid size limit**. The **Custom** pressure preset
+  starts from **Admin raid size**. The **Custom** pressure preset
   limits this starting estimate to **Fighters per raid**. Use `size` to request
   a different number with dynamic scaling. Choose either `immediate` or `siege`.
 - `focus=wall` includes gates. `focus=industry` looks for facilities such as drills,
@@ -391,8 +396,8 @@ mission can run on a surface at a time.
   follow-up tactics still apply.
 
 **If nobody leaves**, use `/bug-advanced status` and check **Map → Bug Advanced**.
-Intelligence must be at least 1. Scouts need **Send scouts**. Raids need **Launch
-from reports** and either scouts or patrols. With the default garrison of three,
+Intelligence must be at least 1. Scouts need **Send scouts**. Raids need **Enable raids**
+and either scouts or patrols. With the default garrison of three,
 a nest needs four free defenders for a scout or five for two fighters. Fighters need
 at least 80% health. An ordinary automatic raid one fighter short gets one more
 check after two seconds. Check `status` after a scout returns for any shortage.
@@ -458,14 +463,14 @@ prototypes with `scb_ignore` or `cmo_ignore`.
 ## AI teams
 
 **Using Toxic or Explosive Biters?** In **Settings → Mod settings → Map → Bug Advanced**,
-enable **Coverage · Include supported modded bugs**. If the bugs belong to `enemy`,
+enable **Species · Include supported modded bugs**. If the bugs belong to `enemy`,
 leave **Additional AI teams** blank. The species and its owning team are separate choices.
 
 For a mod that creates its own AI team, use these steps.
 
 1. Hover a visible unit or nest and run `/bug-advanced inspect` as an admin. Check the
    owning force name and [species eligibility](#choose-which-bugs-to-manage).
-2. Enter the exact force names in **Coverage · Additional AI teams**, separated by commas.
+2. Enter the exact force names in **Additional AI teams**, separated by commas.
    For example, `red-hive, blue-hive` works only if your save has teams with those names.
    Use up to 12 names and 512 bytes in total.
 3. Run `/bug-advanced factions` to check each team's first eight hostile targets.
@@ -473,7 +478,7 @@ For a mod that creates its own AI team, use these steps.
    additional teams with any players, including offline players.
 
 Each extra team can target any mutually hostile team, including rival nests. To give
-`enemy` the same reach, enable **Coverage · Let enemy target all hostile teams**.
+`enemy` the same reach, enable **Let enemy target all hostile teams**.
 Otherwise `enemy` targets only `player`. A team always ignores itself and `neutral`.
 Friendship or a ceasefire in either direction blocks targeting. Bug Advanced never
 creates teams or changes diplomacy.
@@ -510,7 +515,7 @@ The default is **vanilla biters and spitters on Nauvis**. Choose your coverage u
 | --- | --- |
 | Vanilla only | Leave both species switches off. |
 | Supported families | Enable **Include supported modded bugs** for Cold, Toxic, Explosive and Armoured Biters, small through behemoth. |
-| Automatic | Enable **Automatically detect additional species**. This takes precedence and checks the actual offspring of each nest type, including supported families. |
+| Automatic | Enable **Detect additional species**. This takes precedence and checks the actual offspring of each nest type, including supported families. |
 
 **Trying a new enemy mod?** Test a save copy. Run `/bug-advanced compatibility` and
 `/bug-advanced species ignored`. Use **Excluded unit names** or **Excluded nest names**
@@ -555,8 +560,8 @@ stats alone. Use the Startup controls for those changes.
 
 | Goal | Setting | Coverage |
 | --- | --- | --- |
-| Apply combat rules | **Startup → Combat** | Supported Cold, Toxic and Explosive attacks and stats. Armoured Biters support stat changes. |
-| Extend combat to compatible variants | **Startup → Combat → Additional species and bosses** | Also enable modded combat. This switch alone never enables boss recruitment. |
+| Apply combat rules | **Startup → Combat · Apply rules to modded bugs** | Supported Cold, Toxic and Explosive attacks and stats. Armoured Biters support stat changes. |
+| Extend combat to compatible variants | **Startup → Additional species and bosses** | Also enable **Apply rules to modded bugs**. This switch alone never enables boss recruitment. |
 
 For extra worlds, enter up to three exact names in **Map → Coverage · Additional surface names**,
 separated by commas, for example `arena, frontier`. The surfaces must contain eligible nests.
@@ -588,6 +593,8 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 - **Updating** — Update `supreme-combat-bugs` in place. Saving with the mod removed first
   discards its saved state. If upgrading from before 1.2.1 with Combat Mechanics Overhaul,
   review which cover rules are enabled.
+- **From 1.6.2 to 1.6.3** — Settings have moved. **Launch from reports** is now
+  **Enable raids**. Your existing values, limits and personal alerts carry over.
 - **From 1.6.1 to 1.6.2** — You can save during a raid. Stop the server, back up the
   save and replace the ZIP on the server and clients. Keep the mod enabled. Active
   parties resume with their remaining time and fighter limits. They break off if
@@ -615,7 +622,7 @@ applying them twice. Disabling a Bug Advanced rule lets the other mod's rule app
 
 | Symptom | Check first |
 | --- | --- |
-| No automatic raids | Check aggression is above **0%** with `/bug-advanced status`. Enable **Launch from reports** and scouts or patrols. Check for a returned report, mutual hostility, peaceful mode and recovery. |
+| No automatic raids | Use `/bug-advanced status` to check aggression is above 0% and recovery has ended. Turn on **Enable raids** and leave scouts or patrols on. Check for a fresh report, mutual hostility and peaceful mode being off. |
 | A manual mission cannot start | Run `/bug-advanced status`. Check the [raid requirements](#admin-commands), selected surface and number of available fighters. |
 | A party arrives and turns back | Mark a spot near an exposed structure. A dangerous approach, repaired wall or empty target area can end the attack. |
 | No scout alerts | On the `player` force, enable **Enemy sightings** under **Per player**. The chunk must be visible live. Alerts mark the chunk centre at the time of sighting, at most once per game minute. |
